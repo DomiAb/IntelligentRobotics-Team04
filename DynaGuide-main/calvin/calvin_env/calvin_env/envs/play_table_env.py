@@ -20,6 +20,7 @@ import pybullet_utils.bullet_client as bc
 
 import calvin_env
 from calvin_env.utils.utils import FpsController, get_git_commit_hash
+from calvin_env.utils.robot_transparency import transparent_robot_visuals
 
 # A logger for this file
 log = logging.getLogger(__name__)
@@ -273,6 +274,16 @@ class PlayTableSimEnv(gym.Env):
             rgb_obs[f"rgb_{cam.name}"] = rgb
             depth_obs[f"depth_{cam.name}"] = depth
         return rgb_obs, depth_obs
+
+    def get_arm_transparent_obs(self):
+        """Return model-only camera observations with the robot visually transparent."""
+        body_ids = (self.robot.robot_uid, self.robot.base_cylinder_uid)
+        with transparent_robot_visuals(self.p, body_ids, self.cid):
+            rgb_obs, _ = self.get_camera_obs()
+        return {
+            "third_person": np.transpose(rgb_obs["rgb_static"].astype(np.float32) / 255, (2, 0, 1)),
+            "eye_in_hand": np.transpose(rgb_obs["rgb_gripper"].astype(np.float32) / 255, (2, 0, 1)),
+        }
 
     def get_obs(self):
         """Collect camera, robot and scene observations."""

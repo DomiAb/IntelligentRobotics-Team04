@@ -435,12 +435,12 @@ def main(args):
 
 
     good_dataset = MultiviewDataset(args.good_hdf5, action_chunk_length = args.action_chunk_length, cameras = cameras, padding = padding,
-                                    pad_mode = pad_mode, proprio = proprio)
+                                    pad_mode = pad_mode, proprio = proprio, require_arm_transparent = True)
     
     checkpoint_number = args.checkpoint.split("/")[-1].split(".")[0]
     # for calvin environment 
     mixed_dataset = MultiviewDataset(args.mixed_hdf5, action_chunk_length = args.action_chunk_length, cameras = cameras, padding = padding,
-                                     pad_mode = pad_mode, proprio = proprio)
+                                     pad_mode = pad_mode, proprio = proprio, require_arm_transparent = True)
 
 
     log_dir = args.exp_dir + "tests/"

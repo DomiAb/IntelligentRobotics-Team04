@@ -44,6 +44,7 @@ class Recording:
     actions: np.ndarray
     cameras: list
     load_images: Callable
+    arm_transparent: bool = False
 
     def __post_init__(self):
         if "third_person" not in self.cameras:
@@ -98,7 +99,16 @@ def read_hdf5_file(path):
                     return np.stack([images[frame] for frame in wanted])
 
             cameras = [camera for camera in CAMERAS if camera in group["obs"]]
-            recordings.append(Recording(f"{source}_{demo}", group["obs/states"][()], group["obs/proprio"][()], group["actions"][()], cameras, load_images))
+            arm_transparent = bool(file["data"].attrs.get("dynaguide_arm_transparent", False))
+            recordings.append(Recording(
+                f"{source}_{demo}",
+                group["obs/states"][()],
+                group["obs/proprio"][()],
+                group["actions"][()],
+                cameras,
+                load_images,
+                arm_transparent=arm_transparent,
+            ))
     return recordings
 
 
@@ -357,6 +367,9 @@ def write_conditions(path, segments):
     os.makedirs(os.path.dirname(path) or ".", exist_ok = True)
     with h5py.File(path, "w") as file:
         data = file.create_group("data")
+        data.attrs["dynaguide_arm_transparent"] = bool(segments) and all(
+            segment.recording.arm_transparent for segment in segments
+        )
         total = 0
         for number, segment in enumerate(segments):
             recording, frames = segment.recording, np.arange(segment.first, segment.last + 1)

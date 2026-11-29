@@ -94,6 +94,49 @@ def prepare_np(data, device = "cuda"):
         return {k : torch.tensor(v).to(device).to(torch.float32) for k, v in data.items()}
     return torch.tensor(data).to(device).to(torch.float32)
 
+
+def find_calvin_env(env):
+    while not hasattr(env, "get_arm_transparent_obs"):
+        if not hasattr(env, "env"):
+            raise AttributeError(f"Found no CALVIN environment inside the wrappers, stopped at {type(env).__name__}")
+        env = env.env
+    return env
+
+
+def arm_transparent_model_state(state, image):
+    frames = state["third_person"]
+    if frames.ndim == 4:
+        frames = frames.unsqueeze(1)
+    if frames.ndim != 5:
+        raise ValueError(f"Expected batched camera frames, got {tuple(frames.shape)}")
+
+    image = torch.as_tensor(image, dtype=frames.dtype, device=frames.device)
+    if image.shape != frames.shape[-3:]:
+        raise ValueError(f"Arm-transparent image has shape {tuple(image.shape)}, expected {tuple(frames.shape[-3:])}")
+    updated = dict(state)
+    updated_frames = frames.clone()
+    updated_frames[:, -1] = image.unsqueeze(0).expand(frames.shape[0], -1, -1, -1)
+    updated["third_person"] = updated_frames
+    return updated
+
+
+def arm_transparent_dataset_observation(observation, images):
+    updated = deepcopy(observation)
+    for camera, image in images.items():
+        if camera not in updated:
+            continue
+        frames = np.asarray(updated[camera])
+        image = np.asarray(image, dtype=frames.dtype)
+        if frames.ndim == 3:
+            updated[camera] = image
+        elif frames.ndim == 4:
+            updated[camera] = frames.copy()
+            updated[camera][-1] = image
+        else:
+            raise ValueError(f"Expected a CHW image or TCHW image stack for {camera}, got {frames.shape}")
+    return updated
+
+
 def precompute_good_final_states(model, good_dataset):
     good_embeddings_list = list()
     print("Precomputing good")
@@ -209,6 +252,8 @@ def rollout(policy, env, horizon, render=False, video_writer=None, video_skip=5,
         state_to_reset = special_state 
 
     obs = env.reset_to(state_to_reset)
+    calvin_env = None if real else find_calvin_env(env)
+    arm_free_obs = calvin_env.get_arm_transparent_obs() if calvin_env is not None else None
     state_dict = env.get_state()
     start_state = obs.copy()
 
@@ -250,7 +295,8 @@ def rollout(policy, env, horizon, render=False, video_writer=None, video_skip=5,
                         actions = policy.policy.get_full_action(obs)
                     actions_list.append(actions)
 
-                selection, collage, scores_list, topframe = run_rejection_sampling(end_predictor, actions_list, good_embeddings, obs)
+                scoring_obs = arm_transparent_model_state(obs, arm_free_obs["third_person"]) if arm_free_obs is not None else obs
+                selection, collage, scores_list, topframe = run_rejection_sampling(end_predictor, actions_list, good_embeddings, scoring_obs)
 
                 selected_chunk = actions_list[selection][0].detach().cpu() # this takes the batch away and turns it into np
                 policy.policy.set_full_action(selected_chunk) # forcing the policy to adopt this action 
@@ -276,10 +322,12 @@ def rollout(policy, env, horizon, render=False, video_writer=None, video_skip=5,
                 r = 0.
                 done = False
                 next_obs = obs
+                next_arm_free_obs = arm_free_obs
             else:
                 # play action
                 # print(act)
                 next_obs, r, done, _ = env.step(act)
+                next_arm_free_obs = calvin_env.get_arm_transparent_obs() if calvin_env is not None else None
 
             # compute reward
             total_reward += r
@@ -313,8 +361,10 @@ def rollout(policy, env, horizon, render=False, video_writer=None, video_skip=5,
                 #       This includes operations like channel swapping and float to uint8 conversion
                 #       for saving disk space.
                 # traj["obs"].append(ObsUtils.unprocess_obs_dict(obs))
-                traj["obs"].append(ObsUtils.unprocess_obs_dict(log_obs))
-                traj["next_obs"].append(ObsUtils.unprocess_obs_dict(next_obs))
+                obs_to_save = arm_transparent_dataset_observation(log_obs, arm_free_obs) if arm_free_obs is not None else log_obs
+                next_obs_to_save = arm_transparent_dataset_observation(next_obs, next_arm_free_obs) if next_arm_free_obs is not None else next_obs
+                traj["obs"].append(ObsUtils.unprocess_obs_dict(obs_to_save))
+                traj["next_obs"].append(ObsUtils.unprocess_obs_dict(next_obs_to_save))
 
             # break if done or if success
             fed_state = log_obs["states"]
@@ -331,6 +381,7 @@ def rollout(policy, env, horizon, render=False, video_writer=None, video_skip=5,
 
             # update for next iter
             obs = deepcopy(next_obs)
+            arm_free_obs = next_arm_free_obs
             if not real:
                 state_dict = env.get_state()
 
@@ -436,7 +487,8 @@ def run_trained_agent(args):
     good_dataset_path = args.good_states if args.exp_setup_config is None else exp_setup_config["pos_examples"]
 
     good_dataset = MultiviewDataset(good_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \
-                                    padding = padding, pad_mode = pad_mode, proprio = proprio)
+                                    padding = padding, pad_mode = pad_mode, proprio = proprio,
+                                    require_arm_transparent = True)
     
     bad_dataset = None 
     bad_embeddings = None 
@@ -444,7 +496,8 @@ def run_trained_agent(args):
         bad_dataset_path = exp_setup_config["neg_examples"]
 
         bad_dataset = MultiviewDataset(bad_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \
-                                        padding = padding, pad_mode = pad_mode, proprio = proprio)
+                                        padding = padding, pad_mode = pad_mode, proprio = proprio,
+                                        require_arm_transparent = True)
     
         bad_dataset = precompute_good_final_states(model, bad_dataset)
     good_embeddings = precompute_good_final_states(model, good_dataset)
@@ -515,6 +568,7 @@ def run_trained_agent(args):
     if write_dataset:
         data_writer = h5py.File(args.dataset_path, "w")
         data_grp = data_writer.create_group("data")
+        data_grp.attrs["dynaguide_arm_transparent"] = bool(args.dataset_obs and not is_real_robot)
         total_samples = 0
 
     rollout_stats = []

@@ -56,6 +56,7 @@ class Robot:
         # Setup constraint
         self.prev_ee_orn = p.getQuaternionFromEuler([0, 0, 0])
         self.robot_uid = None
+        self.base_cylinder_uid = None
         self.end_effector_link_id = end_effector_link_id
         self.gripper_action = 1
         self.ll = self.ul = self.jr = self.rp = None
@@ -143,8 +144,12 @@ class Robot:
             radius=0.13,
             length=self.base_position[2],
             visualFramePosition=pos,
+            physicsClientId=self.cid,
         )
-        p.createMultiBody(baseVisualShapeIndex=cylinder)
+        self.base_cylinder_uid = p.createMultiBody(
+            baseVisualShapeIndex=cylinder,
+            physicsClientId=self.cid,
+        )
 
     def reset(self, robot_state=None):
         if robot_state is None:

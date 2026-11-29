@@ -140,8 +140,10 @@ class Simulator:
         return f"{name} inside the {self.link_names.get(link, 'table') if other == 'table' else 'robot'}"
 
     def render(self):
-        rgb, _ = self.env.get_camera_obs()
-        return {"third_person" : rgb["rgb_static"], "eye_in_hand" : rgb["rgb_gripper"]}
+        return {
+            camera: (np.transpose(image, (1, 2, 0)) * 255).clip(0, 255).astype(np.uint8)
+            for camera, image in self.env.get_arm_transparent_obs().items()
+        }
 
     def robot_error(self, proprio):
         """How far the simulated robot is from the recorded one: tcp position and arm joints."""
@@ -258,7 +260,8 @@ def main(args):
                     continue
                 overview[row][column] = images["third_person"]
                 recording = Recording(seed["source"], states[None], seed["proprio"][None], seed["action"][None], ["third_person", "eye_in_hand"],
-                                      lambda camera, frames, images = images: np.stack([images[camera] for _ in frames]))
+                                      lambda camera, frames, images = images: np.stack([images[camera] for _ in frames]),
+                                      arm_transparent=True)
                 segments.append(Segment(recording, 0, 0, behavior))
                 entry["conditions"].append({"seed" : seed["source"], "frozen" : frozen[row], **notes})
             if len(segments) > 0:

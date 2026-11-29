@@ -140,7 +140,7 @@ def main(args):
     print(model.trainable_parameters())
 
     dataset = MultiviewDataset(args.train_hdf5, action_chunk_length = args.action_chunk_length, cameras = args.cameras, proprio = args.proprio_key,
-        padding = padding, pad_mode = pad_mode)
+        padding = padding, pad_mode = pad_mode, require_arm_transparent = True)
 
     sampler = DataLoader(dataset, batch_size=args.batch_size, shuffle=True, sampler=None,
             batch_sampler=None, num_workers=4, collate_fn=None,
@@ -150,7 +150,7 @@ def main(args):
     sample_generator = iter(sampler)
     
     valid_dataset = MultiviewDataset(args.test_hdf5, action_chunk_length = args.action_chunk_length, cameras = args.cameras, proprio = args.proprio_key,
-        padding = padding, pad_mode = pad_mode)
+        padding = padding, pad_mode = pad_mode, require_arm_transparent = True)
 
     valid_sampler = DataLoader(valid_dataset, batch_size=args.batch_size, shuffle=True, sampler=None,
             batch_sampler=None, num_workers=4, collate_fn=None,

@@ -9,7 +9,7 @@ This the dataset used to train the dynamics model of DynaGuide
 """
 class MultiviewDataset(Dataset):
     def __init__(self, hdf5_file, action_chunk_length, cameras, padding = False, mode = "embedding", pad_mode = "zeros",
-                 proprio = None): # = ["agentview_image", "robot0_eye_in_hand_image"]):
+                 proprio = None, require_arm_transparent = False): # = ["agentview_image", "robot0_eye_in_hand_image"]):
         super().__init__()
         print(f"Using camera {cameras}")
         self.padding = padding # padding allows you to query to the end of a demosntration regardless of chunk length, typically true 
@@ -17,6 +17,12 @@ class MultiviewDataset(Dataset):
         self.length = 0
         self.proprio = proprio 
         self.h5_file = h5py.File(hdf5_file, "r")
+        if require_arm_transparent and not self.h5_file["data"].attrs.get("dynaguide_arm_transparent", False):
+            self.h5_file.close()
+            raise ValueError(
+                f"{hdf5_file} does not contain arm-transparent observations. "
+                "Run dynaguide_scripts/render_arm_transparent_dataset.py first."
+            )
         self.lengths_list = list()
         self.action_chunk_length = action_chunk_length
         self.pad_mode = pad_mode 

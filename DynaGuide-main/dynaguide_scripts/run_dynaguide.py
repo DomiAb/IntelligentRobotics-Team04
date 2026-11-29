@@ -86,6 +86,51 @@ def find_calvin_env(env):
     return env
 
 
+def replace_latest_camera_frame(observation, camera, image):
+    """Return a copy of an unbatched observation with its newest camera frame replaced."""
+    updated = deepcopy(observation)
+    frames = np.asarray(updated[camera])
+    image = np.asarray(image, dtype=frames.dtype)
+    if frames.ndim == 3:
+        updated[camera] = image
+    elif frames.ndim == 4:
+        updated[camera] = frames.copy()
+        updated[camera][-1] = image
+    else:
+        raise ValueError(f"Expected a CHW image or TCHW image stack for {camera}, got {frames.shape}")
+    return updated
+
+
+def replace_arm_transparent_images(observation, images):
+    updated = observation
+    for camera, image in images.items():
+        if camera in updated:
+            updated = replace_latest_camera_frame(updated, camera, image)
+    return updated
+
+
+def replace_guidance_camera_frame(states, camera, image):
+    """Replace only the latest camera frame passed to DynaGuide, not the policy observation."""
+    if camera not in states:
+        raise KeyError(f"Guidance observation has no {camera} image")
+    frames = states[camera]
+    if frames.ndim not in (4, 5):
+        raise ValueError(f"Expected batched camera frames for {camera}, got {tuple(frames.shape)}")
+
+    image = torch.as_tensor(image, dtype=frames.dtype, device=frames.device)
+    if image.shape != frames.shape[-3:]:
+        raise ValueError(f"Arm-transparent {camera} image has shape {tuple(image.shape)}, expected {tuple(frames.shape[-3:])}")
+
+    updated = dict(states)
+    updated_frames = frames.clone()
+    if frames.ndim == 5:
+        updated_frames[:, -1] = image.unsqueeze(0).expand(frames.shape[0], -1, -1, -1)
+    else:
+        updated_frames[:] = image.unsqueeze(0).expand(frames.shape[0], -1, -1, -1)
+    updated[camera] = updated_frames
+    return updated
+
+
 def render_video_frame(env, camera_names, collage):
     video_img = []
     for cam_name in camera_names:
@@ -201,6 +246,8 @@ def rollout(policy, env, horizon, video_writer=None, video_skip=5, return_obs=Fa
         state_to_reset = special_state 
 
     obs = env.reset_to(state_to_reset)
+    calvin_env = find_calvin_env(env)
+    arm_free_obs = calvin_env.get_arm_transparent_obs() if classifier_grad is not None or keep_images else None
     state_dict = env.get_state()
 
     # FOR DEBUGGING ONLY
@@ -219,20 +266,28 @@ def rollout(policy, env, horizon, video_writer=None, video_skip=5, return_obs=Fa
     if return_obs:
         # store observations too
         traj.update(dict(obs=[], next_obs=[]))
+
+    def arm_free_classifier_grad(states, actions):
+        if arm_free_obs is None:
+            raise RuntimeError("Arm-transparent observations are required for visual guidance")
+        arm_free_states = replace_guidance_camera_frame(states, MAIN_CAMERA, arm_free_obs[MAIN_CAMERA])
+        return classifier_grad(arm_free_states, actions)
+
     try:
         for step_i in range(horizon):
             t1 = time.time()
             if goal_dir is not None: # goal conditoning 
                 goal_dict = env.get_goal()
-                act = policy(ob=obs, guidance_function = classifier_grad, goal = goal_dict, guidance_type = "diffusion", ss = ss)
+                act = policy(ob=obs, guidance_function = arm_free_classifier_grad if classifier_grad is not None else None, goal = goal_dict, guidance_type = "diffusion", ss = ss)
             else:
-                act = policy(ob=obs, guidance_function = classifier_grad, guidance_type = "diffusion", ss = ss) # this is where the guidance happens 
+                act = policy(ob=obs, guidance_function = arm_free_classifier_grad if classifier_grad is not None else None, guidance_type = "diffusion", ss = ss) # this is where the guidance happens 
 
             t2 = time.time()
             time_policy += t2 - t1
 
             next_obs, r, done, _ = env.step(act)
             time_env += time.time() - t2
+            next_arm_free_obs = calvin_env.get_arm_transparent_obs() if arm_free_obs is not None else None
 
             # compute reward
             total_reward += r
@@ -245,7 +300,8 @@ def rollout(policy, env, horizon, video_writer=None, video_skip=5, return_obs=Fa
                 if not no_collage:
                     t3 = time.time()
                     target_embeddings = bad_embeddings if good_embeddings is None else good_embeddings
-                    collage = visualize_guidance_process(model, denoising_list, obs, target_embeddings, alpha = alpha)
+                    model_obs = replace_latest_camera_frame(obs, MAIN_CAMERA, arm_free_obs[MAIN_CAMERA]) if arm_free_obs is not None else obs
+                    collage = visualize_guidance_process(model, denoising_list, model_obs, target_embeddings, alpha = alpha)
                     time_collage += time.time() - t3
          
             if video_writer is not None:
@@ -269,11 +325,18 @@ def rollout(policy, env, horizon, video_writer=None, video_skip=5, return_obs=Fa
                 # Note: We need to "unprocess" the observations to prepare to write them to dataset.
                 #       This includes operations like channel swapping and float to uint8 conversion
                 #       for saving disk space.
+                obs_to_save = deepcopy(obs)
+                next_obs_to_save = deepcopy(next_obs)
                 if not keep_images:
-                    del obs["third_person"] # don't keep the images for sake of space 
-                    del obs["eye_in_hand"]
-                traj["obs"].append(ObsUtils.unprocess_obs_dict(obs))
-                traj["next_obs"].append(ObsUtils.unprocess_obs_dict(next_obs))
+                    obs_to_save.pop("third_person", None)
+                    obs_to_save.pop("eye_in_hand", None)
+                    next_obs_to_save.pop("third_person", None)
+                    next_obs_to_save.pop("eye_in_hand", None)
+                else:
+                    obs_to_save = replace_arm_transparent_images(obs_to_save, arm_free_obs)
+                    next_obs_to_save = replace_arm_transparent_images(next_obs_to_save, next_arm_free_obs)
+                traj["obs"].append(ObsUtils.unprocess_obs_dict(obs_to_save))
+                traj["next_obs"].append(ObsUtils.unprocess_obs_dict(next_obs_to_save))
          
             # FOR CALVIN ENVIRONMENT: the state after this step, so the last step counts too and a goal is seen when it happens
             done = goal_tracker.update(*tracker_input(next_obs))
@@ -286,6 +349,7 @@ def rollout(policy, env, horizon, video_writer=None, video_skip=5, return_obs=Fa
 
             # update for next iter
             obs = deepcopy(next_obs)
+            arm_free_obs = next_arm_free_obs
             state_dict = env.get_state()
 
     except env.rollout_exceptions as e:
@@ -382,14 +446,14 @@ def run_trained_agent(args):
     good_dataset = None 
     if exp_setup_config["pos_examples"] is not None:
         good_dataset = load_conditions(good_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \
-                                       padding = padding, pad_mode = pad_mode, proprio = proprio) # one file or several
+                                       padding = padding, pad_mode = pad_mode, proprio = proprio, require_arm_transparent = True) # one file or several
     
     bad_dataset = None 
     if exp_setup_config["use_neg"]:
         bad_dataset_path = exp_setup_config["neg_examples"]
 
         bad_dataset = load_conditions(bad_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \
-                                      padding = padding, pad_mode = pad_mode, proprio = proprio)
+                                      padding = padding, pad_mode = pad_mode, proprio = proprio, require_arm_transparent = True)
     
     if args.direct_position_guidance:
         classifier_grad, good_embeddings, bad_embeddings = calculate_position_guidance(exp_setup_config["loc_target"], args.scale)
@@ -457,6 +521,7 @@ def run_trained_agent(args):
     if write_dataset:
         data_writer = h5py.File(args.dataset_path, "w")
         data_grp = data_writer.create_group("data")
+        data_grp.attrs["dynaguide_arm_transparent"] = bool(args.dataset_images and args.dataset_obs)
         total_samples = 0
 
     rollout_stats = []
