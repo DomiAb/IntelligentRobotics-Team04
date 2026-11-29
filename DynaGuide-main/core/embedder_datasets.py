@@ -47,6 +47,9 @@ class MultiviewDataset(Dataset):
 
     def __len__(self):
         return sum(self.lengths_list)
+
+    def close(self):
+        self.h5_file.close()
     
     def parse_idx(self, idx): # index to demo number and index in the demo 
         demo = 0
@@ -155,6 +158,10 @@ class ConditionSet:
                 return dataset.get_labeled_item(idx)
             idx -= len(dataset)
         raise IndexError(idx)
+
+    def close(self):
+        for dataset in self.datasets:
+            dataset.close()
 
 
 def load_conditions(spec, **dataset_kwargs):

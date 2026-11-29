@@ -14,6 +14,7 @@ import re
 from datetime import datetime
 
 import shutil
+import tempfile
 import torchvision 
 import torch
 import pickle 
@@ -41,6 +42,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 # these are the core modules that create the dynaguide behavior 
 from core.dynamics_models import FinalStatePredictionDino
 from core.embedder_datasets import load_conditions
+from core.arm_transparent_conditions import prepare_arm_transparent_conditions
 from core.calvin_utils import condition_files, generate_reset_state
 from core.calvin_behaviors import make_tracker, validate_experiment_config, summarize_behaviors
 from core.dynaguide import calculate_classifier_guidance, calculate_position_guidance
@@ -441,26 +443,78 @@ def run_trained_agent(args):
             if exp_setup_config[key] is not None:
                 condition_files(exp_setup_config[key]) # a missing file stops here, not after loading the conditions
 
-    # ensure backward compatibility 
-    good_dataset_path = args.good_states if args.exp_setup_config is None else exp_setup_config["pos_examples"]
-    good_dataset = None 
-    if exp_setup_config["pos_examples"] is not None:
-        good_dataset = load_conditions(good_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \
-                                       padding = padding, pad_mode = pad_mode, proprio = proprio, require_arm_transparent = True) # one file or several
-    
-    bad_dataset = None 
-    if exp_setup_config["use_neg"]:
-        bad_dataset_path = exp_setup_config["neg_examples"]
+    # ensure backward compatibility
+    good_dataset_path = args.good_states if exp_setup_config is None else exp_setup_config["pos_examples"]
+    good_dataset_files = condition_files(good_dataset_path) if good_dataset_path is not None else []
+    bad_dataset_files = (
+        condition_files(exp_setup_config["neg_examples"])
+        if exp_setup_config is not None and exp_setup_config["use_neg"] and exp_setup_config["neg_examples"] is not None
+        else []
+    )
 
-        bad_dataset = load_conditions(bad_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \
-                                      padding = padding, pad_mode = pad_mode, proprio = proprio, require_arm_transparent = True)
+    config, _ = FileUtils.config_from_checkpoint(ckpt_dict=ckpt_dict)
+    if args.no_live_render and sys.platform != "linux":
+        # use_egl=true of the checkpoint opens a PyBullet window outside Linux. The images are from the CPU renderer either way.
+        ckpt_dict["env_metadata"]["env_kwargs"]["use_egl"] = False
+
+    env, _ = FileUtils.env_from_checkpoint(
+        ckpt_dict=ckpt_dict,
+        env_name=args.env,
+        render=False,
+        render_offscreen=(args.video_path is not None),
+        verbose=True,
+    )
+
+    if args.no_live_render:
+        find_calvin_env(env).disable_live_render()
+
+    good_dataset = None
+    bad_dataset = None
+    with tempfile.TemporaryDirectory(prefix="dynaguide_arm_transparent_") as cache_dir:
+        try:
+            calvin_env = find_calvin_env(env)
+            if good_dataset_files:
+                good_dataset_files = prepare_arm_transparent_conditions(good_dataset_files, calvin_env, cache_dir)
+                good_dataset = load_conditions(
+                    good_dataset_files,
+                    action_chunk_length=ACTION_CHUNK_LENGTH,
+                    cameras=cameras,
+                    padding=padding,
+                    pad_mode=pad_mode,
+                    proprio=proprio,
+                    require_arm_transparent=True,
+                )
+
+            if bad_dataset_files:
+                bad_dataset_files = prepare_arm_transparent_conditions(bad_dataset_files, calvin_env, cache_dir)
+                bad_dataset = load_conditions(
+                    bad_dataset_files,
+                    action_chunk_length=ACTION_CHUNK_LENGTH,
+                    cameras=cameras,
+                    padding=padding,
+                    pad_mode=pad_mode,
+                    proprio=proprio,
+                    require_arm_transparent=True,
+                )
     
-    if args.direct_position_guidance:
-        classifier_grad, good_embeddings, bad_embeddings = calculate_position_guidance(exp_setup_config["loc_target"], args.scale)
-    
-    else:
-        classifier_grad, good_embeddings, bad_embeddings = calculate_classifier_guidance(model, good_dataset = good_dataset, main_camera = MAIN_CAMERA, 
-                                                        scale = args.scale, bad_dataset = bad_dataset, alpha = args.alpha, max_examples = args.max_examples)
+            if args.direct_position_guidance:
+                classifier_grad, good_embeddings, bad_embeddings = calculate_position_guidance(
+                    exp_setup_config["loc_target"], args.scale
+                )
+            else:
+                classifier_grad, good_embeddings, bad_embeddings = calculate_classifier_guidance(
+                    model,
+                    good_dataset=good_dataset,
+                    main_camera=MAIN_CAMERA,
+                    scale=args.scale,
+                    bad_dataset=bad_dataset,
+                    alpha=args.alpha,
+                    max_examples=args.max_examples,
+                )
+        finally:
+            for dataset in (good_dataset, bad_dataset):
+                if dataset is not None:
+                    dataset.close()
     
     robot_initial_positions = None  
     if exp_setup_config["reset_poses"] is not None: 
@@ -474,27 +528,9 @@ def run_trained_agent(args):
     # read rollout settings
     rollout_num_episodes = args.n_rollouts
     rollout_horizon = args.horizon
-    config, _ = FileUtils.config_from_checkpoint(ckpt_dict=ckpt_dict)
     if rollout_horizon is None:
         # read horizon from config
         rollout_horizon = config.experiment.rollout.horizon
-
-
-    if args.no_live_render and sys.platform != "linux":
-        # use_egl=true of the checkpoint opens a PyBullet window outside Linux. The images come from the CPU renderer with or
-        # without it (checked pixel for pixel), so the window only shows the scene and can go
-        ckpt_dict["env_metadata"]["env_kwargs"]["use_egl"] = False
-
-    env, _ = FileUtils.env_from_checkpoint(
-        ckpt_dict=ckpt_dict,
-        env_name=args.env,
-        render=False, # args.render, 
-        render_offscreen=(args.video_path is not None), 
-        verbose=True,
-    )
-
-    if args.no_live_render:
-        find_calvin_env(env).disable_live_render()
 
     universal_state = env.get_state() if args.same_env else None
 
