@@ -41,8 +41,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 
 # these are the core modules that create the dynaguide behavior 
 from core.dynamics_models import FinalStatePredictionDino
-from core.embedder_datasets import load_conditions
-from core.arm_transparent_conditions import prepare_arm_transparent_conditions
+from core.embedder_datasets import load_conditions, prepare_arm_transparent_conditions
 from core.calvin_utils import condition_files, generate_reset_state
 from core.calvin_behaviors import make_tracker, validate_experiment_config, summarize_behaviors
 from core.dynaguide import calculate_classifier_guidance, calculate_position_guidance

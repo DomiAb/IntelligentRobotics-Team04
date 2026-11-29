@@ -1,8 +1,107 @@
 
 from torch.utils.data import Dataset
+import hashlib
 import h5py
+import os
+import shutil
 import torch 
 import numpy as np 
+
+
+ARM_TRANSPARENT_CAMERAS = ("third_person", "eye_in_hand")
+
+
+def prepare_arm_transparent_conditions(paths, calvin_env, cache_dir):
+    """Return condition files with arm-transparent images, rendering legacy files on demand."""
+    prepared = []
+    for path in paths:
+        with h5py.File(path, "r") as source:
+            if bool(source["data"].attrs.get("dynaguide_arm_transparent", False)):
+                prepared.append(path)
+                continue
+
+        digest = hashlib.sha256(os.path.abspath(path).encode("utf-8")).hexdigest()[:12]
+        cached_path = os.path.join(cache_dir, f"{digest}_{os.path.basename(path)}")
+        shutil.copy2(path, cached_path)
+        _render_condition_file(cached_path, calvin_env)
+        prepared.append(cached_path)
+    return prepared
+
+
+def _render_condition_file(path, calvin_env):
+    with h5py.File(path, "r+") as condition_file:
+        data = condition_file["data"]
+        demos = sorted(data.keys(), key=lambda key: int(key.rsplit("_", 1)[-1]))
+        for demo_name in demos:
+            demo = data[demo_name]
+            if "obs" not in demo:
+                continue
+            obs = demo["obs"]
+            missing = [key for key in ("states", "proprio", "third_person") if key not in obs]
+            if missing:
+                raise KeyError(
+                    f"{path} {demo_name} cannot be rendered arm-transparent; "
+                    f"missing observations: {missing}"
+                )
+
+            states = obs["states"]
+            proprio = obs["proprio"]
+            frame_count = len(obs["third_person"])
+            if len(states) != frame_count or len(proprio) != frame_count:
+                raise ValueError(
+                    f"{path} {demo_name} has {frame_count} images, "
+                    f"{len(states)} states, and {len(proprio)} proprio frames"
+                )
+
+            destinations = {}
+            for camera in ARM_TRANSPARENT_CAMERAS:
+                if camera not in obs:
+                    continue
+                visible = obs[camera]
+                if len(visible) != frame_count:
+                    raise ValueError(
+                        f"{path} {demo_name} has {len(visible)} {camera} images "
+                        f"but {frame_count} state frames"
+                    )
+                shape, dtype = visible.shape, visible.dtype
+                compression = visible.compression
+                compression_opts = visible.compression_opts
+                obs.move(camera, f"{camera}_arm_visible")
+                visible = obs[f"{camera}_arm_visible"]
+                transparent = obs.create_dataset(
+                    camera,
+                    shape=shape,
+                    dtype=dtype,
+                    compression=compression,
+                    compression_opts=compression_opts,
+                )
+                transparent.attrs["arm_transparent"] = True
+                destinations[camera] = (visible, transparent)
+
+            for frame_index in range(frame_count):
+                state = states[frame_index]
+                robot_state = proprio[frame_index]
+                if state.ndim == 2:
+                    state = state[-1]
+                if robot_state.ndim == 2:
+                    robot_state = robot_state[-1]
+                calvin_env.robot.reset(robot_state)
+                calvin_env.scene.reset(state, shuffle_movable_objects=False)
+                images = calvin_env.get_arm_transparent_obs()
+
+                for camera, (visible, transparent) in destinations.items():
+                    image = np.transpose(images[camera], (1, 2, 0))
+                    image = np.clip(image * 255, 0, 255).astype(visible.dtype)
+                    if image.shape != transparent.shape[1:]:
+                        raise ValueError(
+                            f"{path} {demo_name} {camera} frame has shape {image.shape}; "
+                            f"expected {transparent.shape[1:]}"
+                        )
+                    transparent[frame_index] = image
+            print(f"Rendered arm-transparent guidance images for {demo_name} ({frame_count} frames)")
+
+        data.attrs["dynaguide_arm_transparent"] = True
+
 
 """
 This the dataset used to train the dynamics model of DynaGuide 
