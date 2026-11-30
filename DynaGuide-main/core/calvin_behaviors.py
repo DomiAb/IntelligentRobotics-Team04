@@ -37,12 +37,13 @@ COMPLETED = {"door_left" : 0.26, "door_right" : 0.035,
              "switch_on" : 0.08, "switch_off" : 0.008}
 
 # where a behavior counts as done for the success of a rollout (GoalTracker, SequentialGoalTracker) and so for the oracle switch: about
-# 87% of the way between the resting positions (door 0 to 0.28, drawer 0 to 0.2, switch 0 to 0.088). Looser than COMPLETED, because
-# DynaGuide and the base policy often stop a little short of the end. COMPLETED stays for choosing the conditions and robot poses, which
-# should show the finished state. drawer_open (75%) and door_right (87.5%) were already this loose and stay as they are
+# 87% of the way between the resting positions (door 0 to 0.28, drawer 0 to 0.2, switch 0 to 0.088), the switch 80% (since 2026-11-30,
+# 87% before: the robot often leaves the slider at about 80%, where the light has long been on, it goes on at half the way). Looser than
+# COMPLETED, because DynaGuide and the base policy often stop a little short of the end. COMPLETED stays for choosing the conditions and
+# robot poses, which should show the finished state. drawer_open (75%) and door_right (87.5%) were already this loose and stay as they are
 DONE = {"door_left" : 0.245, "door_right" : 0.035,
         "drawer_open" : 0.15, "drawer_close" : 0.025,
-        "switch_on" : 0.077, "switch_off" : 0.011}
+        "switch_on" : 0.0704, "switch_off" : 0.0176}
 
 # a joint behavior also counts when the joint had already moved up to this part of the way when it was last on its start side, e.g. a
 # switch pushed a little during the step before. The authors' ARTICULATED thresholds stay where they are looser (the drawer closing)
