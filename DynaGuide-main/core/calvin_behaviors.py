@@ -61,7 +61,8 @@ def start_sides(idx, low, high):
 
 BLOCKS = {"red_displace" : 6, "blue_displace" : 12, "pink_displace" : 18} # index of the block position
 LIFTS = {"red_lift" : 6, "blue_lift" : 12, "pink_lift" : 18}
-ON_AVOID = ["end", "record"] # what a config's on_avoid can be: end the rollout when something to avoid happens, or only record it
+ON_AVOID = ["end", "record"]
+TARGET_MODES = ["any", "all"] # what a config's target_mode can be: one of the targets is enough (default), or every target, in any order # what a config's on_avoid can be: end the rollout when something to avoid happens, or only record it
 BLOCK_MOVED = 0.01
 BLOCK_LIFTED = 0.03 # higher than where the block was by this much, while the robot is at it. A block is 0.04 high
 BLOCK_ROBOT_NEAR = 0.1 # so we don't count a block that moves with the drawer
@@ -84,6 +85,14 @@ def get_behavior_goals(config):
     return targets, avoid
 
 
+def target_mode(config):
+    """"all" when every target has to happen (in any order), like a chain scored without a goal_sequence. "any" by default."""
+    mode = config.get("target_mode", "any")
+    if mode not in TARGET_MODES:
+        raise ValueError(f"target_mode: choose from {TARGET_MODES}, got {mode}")
+    return mode
+
+
 def is_sanity(config):
     return any(name.startswith("sanity_") for name in config.get("target_behaviors", []) + config.get("avoid_behaviors", []))
 
@@ -94,6 +103,8 @@ def validate_experiment_config(config):
     GoalTracker can't detect from the start state, like drawer_open from a drawer that is already open or half open.
     """
     targets, avoid = get_behavior_goals(config)
+    if target_mode(config) == "all" and is_sanity(config):
+        raise ValueError("target_mode all needs normal behaviors, the sanity_ ones end at the first change")
     if config.get("on_avoid", "end") not in ON_AVOID:
         raise ValueError(f"on_avoid: choose from {ON_AVOID}, got {config['on_avoid']}")
     env_setup = config["env_setup"]
@@ -164,12 +175,13 @@ def detect_behaviors(reference, state, proprio, lowest = None, highest = None):
 class GoalTracker:
     """
     Follows one episode. Call update() every step with the state, it returns True once the outcome is decided:
-    a target was reached or something to avoid happened. With "on_avoid" : "record" in the config, something to avoid doesn't end it, but the
+    a target was reached (every target with "target_mode" : "all") or something to avoid happened. With "on_avoid" : "record" in the config, something to avoid doesn't end it, but the
     episode still counts as failed. Without goals in the config it never returns True.
     """
     def __init__(self, config):
         self.targets, self.avoid = get_behavior_goals(config)
         self.end_on_avoid = config.get("on_avoid", "end") == "end"
+        self.mode = target_mode(config)
         self.start_state = None
         self.achieved = list()
 
@@ -179,7 +191,10 @@ class GoalTracker:
         for name in self.detect(state, proprio):
             if name not in self.achieved:
                 self.achieved.append(name)
-        return any(name in self.targets or (self.end_on_avoid and name in self.avoid) for name in self.achieved)
+        if self.end_on_avoid and any(name in self.avoid for name in self.achieved):
+            return True
+        reached = [name in self.achieved for name in self.targets]
+        return len(self.targets) > 0 and (all(reached) if self.mode == "all" else any(reached))
 
     def detect(self, state, proprio):
         return detect_behaviors(self.start_state, state, proprio)
@@ -213,22 +228,28 @@ def make_tracker(config, binaries):
     return SanityTracker(binaries) if is_sanity(config) else GoalTracker(config)
 
 
-def is_success(behaviors, targets, avoid):
-    """Success means any target happened (if there are targets) and nothing to avoid happened. None if the config has no goals."""
+def is_success(behaviors, targets, avoid, mode = "any"):
+    """
+    Success means any target happened (every target with mode "all", if there are targets) and nothing to avoid happened.
+    None if the config has no goals.
+    """
     if len(targets) == 0 and len(avoid) == 0:
         return None
-    hit_target = len(targets) == 0 or any(name in targets for name in behaviors)
+    reached = [name in behaviors for name in targets]
+    hit_target = len(targets) == 0 or (all(reached) if mode == "all" else any(reached))
     return hit_target and not any(name in avoid for name in behaviors)
 
 
 def summarize_behaviors(episode_behaviors, config):
     """Takes the GoalTracker behaviors of each episode and returns the statistics that end up in the results json."""
     targets, avoid = get_behavior_goals(config)
-    successes = [is_success(behaviors, targets, avoid) for behaviors in episode_behaviors]
+    mode = target_mode(config)
+    successes = [is_success(behaviors, targets, avoid, mode) for behaviors in episode_behaviors]
     has_goal = len(targets) > 0 or len(avoid) > 0
     counts = dict(Counter(name for behaviors in episode_behaviors for name in behaviors))
     summary = {
         "Target_Behaviors" : targets,
+        "Target_Mode" : mode,
         "Avoid_Behaviors" : avoid,
         "Success_Rate" : float(np.mean(successes)) if has_goal and len(successes) > 0 else None,
         "Num_Success" : int(np.sum(successes)) if has_goal else None,

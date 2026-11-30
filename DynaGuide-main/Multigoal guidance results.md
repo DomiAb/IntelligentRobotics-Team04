@@ -81,6 +81,10 @@ The first single-goal runs (`results/Nov/singe_goal/experiments_first_*`, 10 rol
 - **Grip:** fails already after the button (3%). In the rollouts the guidance pulls towards blocks, but often the wrong ones (red/pink
   displaced 613×, blue 121×). The single-goal run shows whether the grip fails on its own.
 
+<br>
+
+---
+# Backup, irrelevant
 ## Homing test
 
 **Question:** after the drawer, does guiding the arm towards spawn poses for some env steps help the next step (the button)?
@@ -131,6 +135,12 @@ open or closed in the scene, times conditions rendered with the drawer open or c
   the rollouts that start sliding the door finish it.
 
 ## Next
+
+- **Chain baselines (vanilla DynaGuide, no goal switch)** for the three chains above 15%, same seeds and scenes as the long runs, 5 × 100,
+  800 steps. Success = every behavior of the chain, in any order (`target_mode: all`). Guidance scale 1, alpha 30 for the whole rollout.
+  Configs from `dynaguide_scripts/make_chain_baselines.py`.
+  - `run_baseline_all_conditions.bat`: the conditions of every step at once → `results/baseline_all_conditions`
+  - `run_baseline_end_state.bat`: only the last step's conditions, which show the full end state → `results/baseline_end_state`
 
 - `dynaguide_scripts/run_long_runs_singles.bat`: drawer_open and grip_blue alone in the long-run setup, 2 × 100 guided + 100 base, 800
   steps, about 12 hours → `results/long_runs_singles`. Fills the two open rows of the singles table.
