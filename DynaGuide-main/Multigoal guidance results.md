@@ -19,7 +19,8 @@ saved states, so runs made under older rules are comparable. Run folders are in 
 
   A step only counts if its joint moved at most 25% of its way before the step started.
 - **Random scenes (long runs):** at each reset, the joints the task doesn't fix are at a random end and the three blocks lie somewhere on
-  the table. The conditions are rendered in 4 random scenes (`make_task.py`, `random_scenes`).
+  the table. The conditions were 3 robot poses rendered in 4 random scenes = 12 per step (`make_task.py`, `random_scenes`). Since
+  2026-11-30 the default is 5 poses in 5 random scenes = 25 per step; the long runs above used 3 × 4.
 
 ## Long runs (800 steps, random scenes)
 

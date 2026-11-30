@@ -1,5 +1,5 @@
 {
-    "description": "Single goals of the long runs: drawer_open and grip_blue alone in random scenes, the same steps and setup as inside the chains, 2 x 100 guided rollouts each (seeds 0 and 1) and 100 of the base policy (seed 0), up to 800 steps, no video. Button, switch and door alone are the first steps of the long-run chains. Run with dynaguide_scripts/run_long_runs_singles.bat",
+    "description": "Single goals of the long runs: drawer_open and grip_blue alone in random scenes (conditions: 5 poses in 5 random scenes), the same steps and setup as inside the chains, 2 x 100 guided rollouts each (seeds 0 and 1) and 100 of the base policy (seed 0), up to 800 steps, no video. Button, switch and door alone are the first steps of the long-run chains. Run with dynaguide_scripts/run_long_runs_singles.bat",
     "n_rollouts": 100,
     "horizon": 800,
     "scale": 1,
@@ -11,22 +11,22 @@
     "video_skip": 4,
     "experiments": {
         "drawer_open_seed0": {
-            "config": "datasets/guidance_conditions/long_drawer_open/experiment.json",
+            "config": "datasets/guidance_conditions/long_drawer_open_5x5/experiment.json",
             "seed": 600,
             "base_policy": true
         },
         "drawer_open_seed1": {
-            "config": "datasets/guidance_conditions/long_drawer_open/experiment.json",
+            "config": "datasets/guidance_conditions/long_drawer_open_5x5/experiment.json",
             "seed": 601,
             "base_policy": false
         },
         "grip_blue_seed0": {
-            "config": "datasets/guidance_conditions/long_grip_blue/experiment.json",
+            "config": "datasets/guidance_conditions/long_grip_blue_5x5/experiment.json",
             "seed": 700,
             "base_policy": true
         },
         "grip_blue_seed1": {
-            "config": "datasets/guidance_conditions/long_grip_blue/experiment.json",
+            "config": "datasets/guidance_conditions/long_grip_blue_5x5/experiment.json",
             "seed": 701,
             "base_policy": false
         }

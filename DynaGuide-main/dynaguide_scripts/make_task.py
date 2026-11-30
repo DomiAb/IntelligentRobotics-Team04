@@ -45,10 +45,11 @@ The task file:
     "env_setup"    the reset, every joint and every block fixed (a spot like table_right with "yaw", or "hidden")
     "reset_poses"  as in an experiment config (optional)
     "block"        the block the task works with, like "blue". Needed for block steps; the block poses are recolored to it
-    "max"          at most this many conditions per step (optional, spread over the poses). The guidance sums over the conditions, so
-                   steps with very different counts pull differently hard
+    "max"          at most this many conditions per step (optional, spread over the poses). The guidance weighs the conditions by how
+                   close they are (logsumexp), so the count doesn't change how hard a step pulls. With random_scenes it is the total over
+                   all scenes, default 25 (5 per scene)
     "avoid_behaviors", "on_avoid", "switch"   copied into the experiment config
-    "random_scenes"  optional, {"scenes" : 4, "seed" : 0}: a task for a random scene, see make_random_task below. Then env_setup only fixes
+    "random_scenes"  optional, {"scenes" : 5, "seed" : 0}: a task for a random scene, see make_random_task below. Then env_setup only fixes
                    what the task needs, every joint left out is random at each reset and every block left out lies somewhere on the table
     "steps"        the goal steps in order, each with
         "name"
@@ -81,6 +82,8 @@ POSES_ROOT = os.path.join("datasets", "robot_poses")
 OUTPUT_ROOT = os.path.join("datasets", "guidance_conditions")
 TASK_KEYS = {"description", "env_setup", "reset_poses", "block", "max", "avoid_behaviors", "on_avoid", "switch", "steps", "random_scenes"}
 RANDOM_BLOCK_PLACE = "table" # where the blocks lie in a random scene, at rollouts and in the conditions
+RANDOM_SCENES = 5 # random scenes the conditions are rendered in
+RANDOM_MAX = 25 # conditions per step over all random scenes: 5 poses in each of the 5 scenes
 RANDOM_TRIES = 20 # random scenes tried per wanted scene, a scene where a step keeps no condition is drawn again
 STEP_EXTRA_KEYS = {"poses", "near", "max", "block_after", "contrast_poses", "home"}
 HOME_DEFAULTS = {"count" : 12, "steps" : 40, "scale" : 1.5, "alpha" : 30, "seed" : 0}
@@ -512,7 +515,7 @@ def make_random_task(task, task_name, sim, root = POSES_ROOT, output = None):
     step needs its block at a fixed place: give it as a spot with a yaw in env_setup (the task's "block"), the others are random.
     """
     settings = task["random_scenes"]
-    scenes, seed = settings.get("scenes", 4), settings.get("seed", 0)
+    scenes, seed = settings.get("scenes", RANDOM_SCENES), settings.get("seed", 0)
     for color, spec in task["env_setup"].get("blocks", dict()).items():
         low, high, _, yaw = parse_block(color, spec)
         if not np.array_equal(low, high) or yaw is None:
@@ -520,7 +523,7 @@ def make_random_task(task, task_name, sim, root = POSES_ROOT, output = None):
     output = output or os.path.join(OUTPUT_ROOT, task_name)
     if os.path.isdir(output) and len(os.listdir(output)) > 0:
         raise TaskError(f"{output} is not empty. Delete it to make the task again")
-    per_scene = int(np.ceil(task.get("max", 12) / scenes))
+    per_scene = int(np.ceil(task.get("max", RANDOM_MAX) / scenes))
     rng, configs, setups = random.Random(seed), list(), list()
     for number in range(scenes):
         for attempt in range(RANDOM_TRIES):

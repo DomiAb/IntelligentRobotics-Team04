@@ -1,12 +1,12 @@
 {
-    "description": "switch_on alone in random scenes: the other joints random, all three blocks somewhere on the table, and conditions rendered in 4 such scenes. See dynaguide_scripts/run_random_scenes.bat",
+    "description": "switch_on alone in random scenes: the other joints random, all three blocks somewhere on the table, and conditions rendered in 5 such scenes, 5 poses each. See dynaguide_scripts/run_random_scenes.bat",
     "env_setup": {
         "switch": "off"
     },
     "reset_poses": "calvin_exp_configs_examples/reset_poses/initial_calvin_robot_states_right_side_midpoint.json",
-    "max": 12,
+    "max": 25,
     "random_scenes": {
-        "scenes": 4,
+        "scenes": 5,
         "seed": 0
     },
     "steps": [

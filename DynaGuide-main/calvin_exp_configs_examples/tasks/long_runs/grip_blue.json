@@ -1,5 +1,5 @@
 {
-    "description": "Grip the blue block at the right of the table, alone: the same step (poses, scale, alpha, block spot) as grip_blue in button_grip, to see whether the grip fails on its own or only after the button. The drawer starts closed as in button_grip, the other blocks are random. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie somewhere on the table, the conditions are rendered in 4 random scenes. Single goals of the long runs, see dynaguide_scripts/run_long_runs_singles.bat. Make it with dynaguide_scripts/make_task.py",
+    "description": "Grip the blue block at the right of the table, alone: the same step (poses, scale, alpha, block spot) as grip_blue in button_grip, to see whether the grip fails on its own or only after the button. The drawer starts closed as in button_grip, the other blocks are random. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie somewhere on the table, the conditions are rendered in 5 random scenes, 5 poses each. Single goals of the long runs, see dynaguide_scripts/run_long_runs_singles.bat. Make it with dynaguide_scripts/make_task.py",
     "env_setup": {
         "drawer": "closed",
         "blocks": {
@@ -15,9 +15,9 @@
     },
     "reset_poses": "calvin_exp_configs_examples/reset_poses/initial_calvin_robot_states_right_side_midpoint.json",
     "block": "blue",
-    "max": 12,
+    "max": 25,
     "random_scenes": {
-        "scenes": 4,
+        "scenes": 5,
         "seed": 0
     },
     "steps": [
