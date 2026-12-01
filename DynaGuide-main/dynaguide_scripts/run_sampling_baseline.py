@@ -77,14 +77,9 @@ def check_state_difference(start_state, state, robot_pos, binaries, for_display 
             if not binary and state[idx] > near_high:
                 return True 
 
-    if np.linalg.norm(robot_pos - state[6:9]) < 0.06 and np.linalg.norm(state[6:8] - start_state[6:8]) > 0.001:
-        return True 
-
-    if np.linalg.norm(robot_pos - state[12:15]) < 0.06 and np.linalg.norm(state[12:14] - start_state[12:14]) > 0.001:
-        return True 
-
-    if np.linalg.norm(robot_pos - state[18:21]) < 0.06 and np.linalg.norm(state[18:20] - start_state[18:20]) > 0.001:
-        return True 
+    for block_index in (6, 12, 18):
+        if np.linalg.norm(state[block_index:block_index + 2] - start_state[block_index:block_index + 2]) > 0.001:
+            return True
     
     return False 
 

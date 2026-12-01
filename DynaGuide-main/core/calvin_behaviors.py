@@ -38,7 +38,6 @@ COMPLETED = {"door_left" : 0.26, "door_right" : 0.035,
 
 BLOCKS = {"red_displace" : 6, "blue_displace" : 12, "pink_displace" : 18} # index of the block position
 BLOCK_MOVED = 0.01
-BLOCK_ROBOT_NEAR = 0.1 # so we don't count a block that moves with the drawer
 
 SANITY_BEHAVIORS = ["sanity_" + name for name in BEHAVIORS]
 SANITY_ANY = "sanity_any" # any interaction counts, for the control runs of the paper
@@ -85,13 +84,13 @@ def validate_experiment_config(config):
 def label_first_interaction(states, proprio):
     """
     The labels of generate_detailed_behavior_distribtuion in analyze_calvin_touch.py: the first small motion of an episode.
-    A list because the robot can displace several blocks at once, these all count in the paper.
+    A list because several blocks can move at once. Robot proprioception is not used to score the interaction.
     """
-    states, proprio = np.asarray(states), np.asarray(proprio)
-    for state, robot in zip(states, proprio):
+    states = np.asarray(states)
+    for state in states:
         delta = state - states[0]
         displaced = ["sanity_" + name for name, idx in BLOCKS.items()
-                     if np.linalg.norm(robot[0:3] - state[idx:idx + 3]) < 0.1 and np.linalg.norm(delta[idx:idx + 3]) > 0.001]
+                     if np.linalg.norm(delta[idx:idx + 3]) > 0.001]
         if len(displaced) > 0:
             return displaced
 
@@ -133,7 +132,7 @@ class GoalTracker:
                 detected.append(falling)
         for name, idx in BLOCKS.items():
             moved = np.linalg.norm(state[idx:idx + 3] - self.start_state[idx:idx + 3])
-            if moved > BLOCK_MOVED and np.linalg.norm(proprio[0:3] - state[idx:idx + 3]) < BLOCK_ROBOT_NEAR:
+            if moved > BLOCK_MOVED:
                 detected.append(name)
         return detected
 
@@ -149,16 +148,15 @@ class SanityTracker:
     """
     def __init__(self, binaries):
         self.binaries = binaries
-        self.states, self.proprios = list(), list()
+        self.states = list()
 
     def update(self, state, proprio):
         self.states.append(state)
-        self.proprios.append(proprio)
         return check_state_difference(self.states[0], state, proprio[0:3], self.binaries, for_display = False)
 
     @property
     def behaviors(self):
-        return label_first_interaction(self.states, self.proprios)
+        return label_first_interaction(self.states)
 
 
 def make_tracker(config, binaries):
