@@ -7,10 +7,10 @@ rem Run it in the Anaconda Prompt with the dynaguide env active. It works from a
 rem     conda activate dynaguide
 rem     DynaGuide-main\dynaguide_scripts\run_baseline_all_conditions.bat
 rem
-rem [1/4] the three chain tasks, 5 poses rendered in 5 random scenes each, skipped when they are there (same as the long runs)
+rem [1/4] the three chain tasks, 5 poses rendered in 5 random scenes each (blocks anywhere), skipped when they are there (same as the long runs)
 rem [2/4] the baseline configs next to each chain's experiment.json
-rem [3/4] per chain 5 x 100 rollouts with the seeds of the long runs, up to 800 steps, no video.
-rem       About 40 hours (most rollouts likely run the full 800 steps) -> results\baseline_all_conditions
+rem [3/4] per chain 5 x 100 rollouts with the seeds of the long runs, up to 450 steps per goal (1350 / 900), no video.
+rem       Roughly 60 hours (most rollouts likely run the full horizon) -> results\baseline_all_conditions
 rem [4/4] the videos, rendered from the saved states with 8 workers, a frame every 4 steps -> videos\ in each run folder
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
 
@@ -35,18 +35,18 @@ if not exist "datasets\robot_poses\articulated\poses\switch_off.hdf5" (
 echo.
 echo [1/4] The tasks
 for %%T in (button_drawer_switch switch_button_drawer door_drawer) do (
-    if exist "%CONDITIONS%\long_%%T_5x5\experiment.json" (
+    if exist "%CONDITIONS%\long_%%T_5x5_anywhere\experiment.json" (
         echo     %%T is already there, skipped
     ) else (
-        if exist "%CONDITIONS%\long_%%T_5x5" rmdir /s /q "%CONDITIONS%\long_%%T_5x5"
-        python dynaguide_scripts\make_task.py --task calvin_exp_configs_examples\tasks\long_runs\%%T.json --output_folder %CONDITIONS%\long_%%T_5x5 || goto :failed
+        if exist "%CONDITIONS%\long_%%T_5x5_anywhere" rmdir /s /q "%CONDITIONS%\long_%%T_5x5_anywhere"
+        python dynaguide_scripts\make_task.py --task calvin_exp_configs_examples\tasks\long_runs\%%T.json --output_folder %CONDITIONS%\long_%%T_5x5_anywhere || goto :failed
     )
 )
 
 echo.
 echo [2/4] The baseline configs
-python dynaguide_scripts\make_chain_baselines.py --chain %CONDITIONS%\long_button_drawer_switch_5x5\experiment.json ^
-    %CONDITIONS%\long_switch_button_drawer_5x5\experiment.json %CONDITIONS%\long_door_drawer_5x5\experiment.json || goto :failed
+python dynaguide_scripts\make_chain_baselines.py --chain %CONDITIONS%\long_button_drawer_switch_5x5_anywhere\experiment.json ^
+    %CONDITIONS%\long_switch_button_drawer_5x5_anywhere\experiment.json %CONDITIONS%\long_door_drawer_5x5_anywhere\experiment.json || goto :failed
 
 echo.
 echo [3/4] Rollouts

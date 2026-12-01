@@ -14,7 +14,7 @@ Configuration of the reset positions through env_setup in the experiment config.
         "switch": "on",                   "on" / "off" or a position in meters
         "green_light": "off",             "on" / "off" or 0 / 1
         "blocks": {
-            "red": "table_center",                                  a place from PLACES
+            "red": "table_center",                                  a place from PLACES, or "anywhere" (see PLACE_CHOICES)
             "blue": {"place": "drawer", "yaw": 0.5},                a place with a chosen yaw and/or {"offset": [dx, dy]}
             "pink": {"pos": [0.1, -0.1, 0.46], "yaw": 0.0}          coordinates. Doesn't follow the drawer, see below
         }
@@ -68,6 +68,12 @@ PLACES = {
 }
 HIDDEN = "hidden"
 
+# a place that is one of several, drawn at random for each block: "anywhere" does what CALVIN does when the blocks are left to the scene
+# (initial_pos "any" in calvin_scene_D.yaml): one of its surfaces table, slider_left and slider_right, each as likely, then a random spot
+# on it. That is how the paper placed the blocks for the articulated tasks (only the block experiments used cubes_table_only). The
+# cabinet regions here are the ones kept off the door and the walls, a bit smaller than slider_left and slider_right
+PLACE_CHOICES = {"anywhere" : ["table", "cabinet_left", "cabinet_right"]}
+
 
 def articulated_value(name, value):
     """Turns a value of the config (word or number) into a joint position. Raises an error if it can't be one."""
@@ -106,8 +112,10 @@ def parse_block(name, spec):
         low, high, in_drawer = HIDDEN_POS[name], HIDDEN_POS[name], False
     elif spec["place"] in PLACES:
         low, high, in_drawer = PLACES[spec["place"]]
+    elif spec["place"] in PLACE_CHOICES:
+        raise ValueError(f"env_setup block {name}: '{spec['place']}' is one of several places, sample_block_poses draws one")
     else:
-        raise ValueError(f"env_setup block {name}: unknown place '{spec['place']}', choose from {list(PLACES) + [HIDDEN]}")
+        raise ValueError(f"env_setup block {name}: unknown place '{spec['place']}', choose from {list(PLACES) + list(PLACE_CHOICES) + [HIDDEN]}")
 
     low, high = np.array(low, dtype = float), np.array(high, dtype = float)
     if "offset" in spec:
@@ -133,9 +141,14 @@ def sample_block_poses(blocks, drawer_state, rng = random):
     Returns the poses of all blocks as they are in the lowdim state (x, y, z, roll, pitch, yaw for each).
     Blocks that aren't listed stay NaN, which tells the scene to sample them itself like it always has.
     """
-    parsed = {name : parse_block(name, spec) for name, spec in blocks.items()}
+    def place_of(spec): # the place name, if the spec has one
+        return spec if isinstance(spec, str) else spec.get("place") if isinstance(spec, dict) else None
+    def drawn(spec, choice): # the spec with a place of PLACE_CHOICES replaced by one of its places
+        return choice if isinstance(spec, str) else {**spec, "place" : choice}
     num_sampling_iterations = 1000
     for _ in range(num_sampling_iterations):
+        parsed = {name : parse_block(name, drawn(spec, rng.choice(PLACE_CHOICES[place_of(spec)])) if place_of(spec) in PLACE_CHOICES else spec)
+                  for name, spec in blocks.items()}
         positions = dict()
         for name, (low, high, in_drawer, _) in parsed.items():
             positions[name] = low + np.array([rng.random() for _ in range(3)]) * (high - low)

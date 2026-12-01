@@ -1,5 +1,5 @@
 {
-    "description": "Open the drawer, alone: the same step (poses, scale, alpha) as open_drawer in button_drawer_switch, switch_button_drawer and door_drawer, to compare the drawer on its own with the drawer inside those chains. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie somewhere on the table, the conditions are rendered in 5 random scenes, 5 poses each. Single goals of the long runs, see dynaguide_scripts/run_long_runs_singles.bat. Make it with dynaguide_scripts/make_task.py",
+    "description": "Open the drawer, alone: the same step (poses, scale, alpha) as open_drawer in button_drawer_switch, switch_button_drawer and door_drawer, to compare the drawer on its own with the drawer inside those chains. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie on the table or in a cabinet compartment, like in CALVIN and the paper, the conditions are rendered in 5 random scenes, 5 poses each. Single goals of the long runs, see dynaguide_scripts/run_long_runs_singles.bat. Make it with dynaguide_scripts/make_task.py",
     "env_setup": {
         "drawer": "closed"
     },

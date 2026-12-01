@@ -1,5 +1,5 @@
 {
-    "description": "Press the button (green LED off), open the drawer, turn the switch on. The button goes first while the drawer is surely closed, the switch isn't hurt by an open drawer. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie somewhere on the table, the conditions are rendered in 5 random scenes, 5 poses each. Long runs, see dynaguide_scripts/run_long_runs_1.bat and run_long_runs_2.bat. Make it with dynaguide_scripts/make_task.py",
+    "description": "Press the button (green LED off), open the drawer, turn the switch on. The button goes first while the drawer is surely closed, the switch isn't hurt by an open drawer. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie on the table or in a cabinet compartment, like in CALVIN and the paper, the conditions are rendered in 5 random scenes, 5 poses each. Long runs, see dynaguide_scripts/run_long_runs_1.bat and run_long_runs_2.bat. Make it with dynaguide_scripts/make_task.py The first goal is cut off after 800 env steps (max_steps): a chain whose first goal isn't done by then rarely finishes.",
     "env_setup": {
         "green_light": "on",
         "drawer": "closed",
@@ -16,7 +16,8 @@
             "name": "button_off",
             "poses": "articulated/button_off",
             "scale": 1,
-            "alpha": 30
+            "alpha": 30,
+            "max_steps": 800
         },
         {
             "name": "open_drawer",

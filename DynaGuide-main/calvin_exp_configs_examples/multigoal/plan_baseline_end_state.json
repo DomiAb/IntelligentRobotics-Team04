@@ -1,5 +1,5 @@
 {
-    "description": "Chain baseline, vanilla DynaGuide with only the conditions of the last step, which show the full end state, no goal switch. The three long-run chains above 15% (button_grip, 2.4%, is left out), 5 x 100 rollouts each with the same seeds as the long runs, so they start from the same scenes. Success when every behavior of the chain happened, in any order (target_mode all). Up to 800 steps, no video, no base policy (it is in long_runs_1 and long_runs_2). Run with dynaguide_scripts/run_baseline_end_state.bat",
+    "description": "Chain baseline, vanilla DynaGuide with only the conditions of the last step, which show the full end state, no goal switch. The three long-run chains above 15% (button_grip, 2.4%, is left out), 5 x 100 rollouts each with the same seeds as the long runs, so they start from the same scenes. Success when every behavior of the chain happened, in any order (target_mode all). Up to 450 steps per goal (1350 for the three-goal chains, 900 for door_drawer, set per experiment), blocks anywhere, no video, no base policy (it is in long_runs_1 and long_runs_2). Run with dynaguide_scripts/run_baseline_end_state.bat",
     "n_rollouts": 100,
     "horizon": 800,
     "scale": 1,
@@ -11,64 +11,79 @@
     "video_skip": 4,
     "experiments": {
         "button_drawer_switch_seed0": {
-            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_end_state.json",
-            "seed": 200
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5_anywhere/baseline_end_state.json",
+            "seed": 200,
+            "horizon": 1350
         },
         "button_drawer_switch_seed1": {
-            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_end_state.json",
-            "seed": 201
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5_anywhere/baseline_end_state.json",
+            "seed": 201,
+            "horizon": 1350
         },
         "button_drawer_switch_seed2": {
-            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_end_state.json",
-            "seed": 202
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5_anywhere/baseline_end_state.json",
+            "seed": 202,
+            "horizon": 1350
         },
         "button_drawer_switch_seed3": {
-            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_end_state.json",
-            "seed": 203
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5_anywhere/baseline_end_state.json",
+            "seed": 203,
+            "horizon": 1350
         },
         "button_drawer_switch_seed4": {
-            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_end_state.json",
-            "seed": 204
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5_anywhere/baseline_end_state.json",
+            "seed": 204,
+            "horizon": 1350
         },
         "switch_button_drawer_seed0": {
-            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_end_state.json",
-            "seed": 300
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 300,
+            "horizon": 1350
         },
         "switch_button_drawer_seed1": {
-            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_end_state.json",
-            "seed": 301
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 301,
+            "horizon": 1350
         },
         "switch_button_drawer_seed2": {
-            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_end_state.json",
-            "seed": 302
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 302,
+            "horizon": 1350
         },
         "switch_button_drawer_seed3": {
-            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_end_state.json",
-            "seed": 303
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 303,
+            "horizon": 1350
         },
         "switch_button_drawer_seed4": {
-            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_end_state.json",
-            "seed": 304
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 304,
+            "horizon": 1350
         },
         "door_drawer_seed0": {
-            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_end_state.json",
-            "seed": 400
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 400,
+            "horizon": 900
         },
         "door_drawer_seed1": {
-            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_end_state.json",
-            "seed": 401
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 401,
+            "horizon": 900
         },
         "door_drawer_seed2": {
-            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_end_state.json",
-            "seed": 402
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 402,
+            "horizon": 900
         },
         "door_drawer_seed3": {
-            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_end_state.json",
-            "seed": 403
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 403,
+            "horizon": 900
         },
         "door_drawer_seed4": {
-            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_end_state.json",
-            "seed": 404
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5_anywhere/baseline_end_state.json",
+            "seed": 404,
+            "horizon": 900
         }
     }
 }

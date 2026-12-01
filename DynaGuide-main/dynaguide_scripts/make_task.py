@@ -50,7 +50,8 @@ The task file:
                    all scenes, default 25 (5 per scene)
     "avoid_behaviors", "on_avoid", "switch"   copied into the experiment config
     "random_scenes"  optional, {"scenes" : 5, "seed" : 0}: a task for a random scene, see make_random_task below. Then env_setup only fixes
-                   what the task needs, every joint left out is random at each reset and every block left out lies somewhere on the table
+                   what the task needs, every joint left out is random at each reset and every block left out lies somewhere
+                   on the table or in a cabinet compartment (RANDOM_BLOCK_PLACE)
     "steps"        the goal steps in order, each with
         "name"
         "poses"          the base set: "articulated/drawer_open", "blocks/grip_table/grip_right", "blocks/release_drawer", ...
@@ -81,7 +82,8 @@ would be inside something, or a drawer pose's drawer is more than 2 cm off the s
 POSES_ROOT = os.path.join("datasets", "robot_poses")
 OUTPUT_ROOT = os.path.join("datasets", "guidance_conditions")
 TASK_KEYS = {"description", "env_setup", "reset_poses", "block", "max", "avoid_behaviors", "on_avoid", "switch", "steps", "random_scenes"}
-RANDOM_BLOCK_PLACE = "table" # where the blocks lie in a random scene, at rollouts and in the conditions
+RANDOM_BLOCK_PLACE = "anywhere" # where the blocks lie in a random scene, at rollouts and in the conditions: like CALVIN and the paper, on
+                                 # the table or in one of the two cabinet compartments (calvin_utils.PLACE_CHOICES). Before 2026-12-01 "table"
 RANDOM_SCENES = 5 # random scenes the conditions are rendered in
 RANDOM_MAX = 25 # conditions per step over all random scenes: 5 poses in each of the 5 scenes
 RANDOM_TRIES = 20 # random scenes tried per wanted scene, a scene where a step keeps no condition is drawn again
@@ -476,7 +478,7 @@ def make_task(task, task_name, sim, root = POSES_ROOT, output = None):
 def random_env_setup(task, rng):
     """
     One random scene as a fixed env_setup: the task's joints, the others at a random end, the blocks env_setup fixes (the task's block)
-    where it has them, every other block at a random place on the table.
+    where it has them, every other block at a random place (RANDOM_BLOCK_PLACE).
     """
     fixed_blocks = task["env_setup"].get("blocks", dict())
     env_setup = {key : value for key, value in task["env_setup"].items() if key != "blocks"}
@@ -508,8 +510,8 @@ def merge_conditions(paths, output):
 
 def make_random_task(task, task_name, sim, root = POSES_ROOT, output = None):
     """
-    A task for random scenes: the joints env_setup leaves out are random at each reset, and every block lies at a random place on the
-    table. The conditions show such scenes too: the task is made scenes times (random_scenes), each time in its own random scene, with
+    A task for random scenes: the joints env_setup leaves out are random at each reset, and every block lies at a random place
+    (RANDOM_BLOCK_PLACE). The conditions show such scenes too: the task is made scenes times (random_scenes), each time in its own random scene, with
     max / scenes conditions per step, and the files of each step are merged. Each scene is in scene_<n>/ with its manifest and previews.
     The switch's twins are rendered in the scene of their condition, so the pairs only differ by the step's change. A grip or release
     step needs its block at a fixed place: give it as a spot with a yaw in env_setup (the task's "block"), the others are random.

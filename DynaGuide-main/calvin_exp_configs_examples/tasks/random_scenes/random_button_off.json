@@ -1,5 +1,5 @@
 {
-    "description": "button_off alone in random scenes: the other joints random, all three blocks somewhere on the table, and conditions rendered in 5 such scenes, 5 poses each. See dynaguide_scripts/run_random_scenes.bat",
+    "description": "button_off alone in random scenes: the other joints random, all three blocks on the table or in a cabinet compartment, like in CALVIN and the paper, and conditions rendered in 5 such scenes, 5 poses each. See dynaguide_scripts/run_random_scenes.bat",
     "env_setup": {
         "green_light": "on"
     },

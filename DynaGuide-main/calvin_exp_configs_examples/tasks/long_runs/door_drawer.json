@@ -1,5 +1,5 @@
 {
-    "description": "Slide the door to the right, open the drawer. The door only works as the first step; the drawer works anywhere. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie somewhere on the table, the conditions are rendered in 5 random scenes, 5 poses each. Long runs, see dynaguide_scripts/run_long_runs_1.bat and run_long_runs_2.bat. Make it with dynaguide_scripts/make_task.py",
+    "description": "Slide the door to the right, open the drawer. The door only works as the first step; the drawer works anywhere. Random scenes: the joints the task doesn't fix are random at each reset, the blocks lie on the table or in a cabinet compartment, like in CALVIN and the paper, the conditions are rendered in 5 random scenes, 5 poses each. Long runs, see dynaguide_scripts/run_long_runs_1.bat and run_long_runs_2.bat. Make it with dynaguide_scripts/make_task.py The first goal is cut off after 800 env steps (max_steps): a chain whose first goal isn't done by then rarely finishes.",
     "env_setup": {
         "sliding_door": "left",
         "drawer": "closed"
@@ -15,7 +15,8 @@
             "name": "door_right",
             "poses": "articulated/door_right",
             "scale": 2,
-            "alpha": 15
+            "alpha": 15,
+            "max_steps": 800
         },
         {
             "name": "open_drawer",

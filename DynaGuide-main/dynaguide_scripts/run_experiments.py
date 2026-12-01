@@ -21,7 +21,7 @@ without guidance to compare. Starting the same command again continues where it 
     --status_minutes 2          how often a running task prints how far it is
 
 The plan:
-    n_rollouts, horizon         per task
+    n_rollouts, horizon         per task. An experiment can set its own "horizon", e.g. 450 steps per goal of a chain
     scale, ss, alpha            guidance settings, each experiment can override them
     base_policy                 true adds a task per experiment with --scale 0 --ss 1, the base policy without guidance
                                 an experiment can override it with its own "base_policy", e.g. to run it once for two
@@ -51,7 +51,7 @@ The output folder:
 Running the tasks is shared with harvest_rollouts.py, see rollout_tasks.py.
 """
 
-EXPERIMENT_KEYS = ["config", "conditions", "switch_variants", "seed", "base_policy", "env_setup"] + GUIDANCE_SETTINGS
+EXPERIMENT_KEYS = ["config", "conditions", "switch_variants", "seed", "base_policy", "env_setup", "horizon"] + GUIDANCE_SETTINGS
 MULTIGOAL_TARGET = "SUCCESS" # what run_dynaguide.py prints on the Rollout line of a multi-goal episode that did every step
 BASE_POLICY = "base_policy"
 
@@ -89,14 +89,17 @@ def make_tasks(plan):
         if BASE_POLICY in variants:
             raise ValueError(f"Experiment {name}: '{BASE_POLICY}' is the name of the run without guidance, call the variant differently")
         seed = entry.get("seed", number)
+        horizon = entry.get("horizon", plan["horizon"])
+        if not isinstance(horizon, int) or horizon <= 0:
+            raise ValueError(f"Experiment {name}: horizon must be a positive integer, got {horizon}")
         for variant, variant_config in variants.items():
-            tasks.append({"folder" : f"{name}/{variant}", "config" : variant_config, "seed" : seed, "target_mode" : config.get("target_mode", "any"),
+            tasks.append({"folder" : f"{name}/{variant}", "config" : variant_config, "seed" : seed, "horizon" : horizon, "target_mode" : config.get("target_mode", "any"),
                           "guidance" : guidance, "targets" : targets, "columns" : {"experiment" : name, "variant" : variant}})
         if entry.get("base_policy", plan.get("base_policy", False)): # the guidance code still needs conditions to load, with scale 0 they have no effect
             if multigoal: # the scale of a goal step would override --scale 0. The switch doesn't matter without guidance, the oracle is cheapest
                 config = {**config, "switch" : {**config.get("switch", {}), "mode" : "oracle"},
                           "goal_sequence" : [{**entry, "scale" : 0} for entry in config["goal_sequence"]]}
-            tasks.append({"folder" : f"{name}/{BASE_POLICY}", "config" : config, "seed" : seed, "target_mode" : config.get("target_mode", "any"),
+            tasks.append({"folder" : f"{name}/{BASE_POLICY}", "config" : config, "seed" : seed, "horizon" : horizon, "target_mode" : config.get("target_mode", "any"),
                           "guidance" : {"scale" : 0, "ss" : 1, "alpha" : guidance["alpha"]}, "targets" : targets,
                           "columns" : {"experiment" : name, "variant" : BASE_POLICY}})
     return tasks

@@ -1,5 +1,5 @@
 {
-    "description": "button_switch_drawer (button off, switch off, drawer open) in random scenes: the door random, all three blocks somewhere on the table, conditions rendered in 5 such scenes, 5 poses each. See dynaguide_scripts/run_random_scenes.bat",
+    "description": "button_switch_drawer (button off, switch off, drawer open) in random scenes: the door random, all three blocks on the table or in a cabinet compartment, like in CALVIN and the paper, conditions rendered in 5 such scenes, 5 poses each. See dynaguide_scripts/run_random_scenes.bat",
     "env_setup": {
         "drawer": "closed",
         "switch": "on",

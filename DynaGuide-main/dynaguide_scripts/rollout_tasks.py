@@ -96,7 +96,7 @@ def progress(console_path, task, plan):
     steps = 14 * sum(line.startswith("Guidance norms") for line in lines[last_finished + 1:]) # printed every 14 steps
     if len(finished) == 0 and steps == 0:
         return "loading the models and the conditions"
-    return f"rollout {len(finished) + 1} / {plan['n_rollouts']} at step ~{steps} / {plan['horizon']}, goal reached {reached} / {len(finished)} so far"
+    return f"rollout {len(finished) + 1} / {plan['n_rollouts']} at step ~{steps} / {task.get('horizon', plan['horizon'])}, goal reached {reached} / {len(finished)} so far"
 
 
 def watch(process, console_path, task, plan, status_minutes):
@@ -129,7 +129,7 @@ def run_task(task, plan, args, keep_images):
         json.dump(task["config"], f, indent = 4)
 
     command = [sys.executable, RUN_SCRIPT, "--agent", args.agent, "--guidance", args.guidance, "--exp_setup_config", config_path,
-               "--output_folder", folder, "--n_rollouts", str(plan["n_rollouts"]), "--horizon", str(plan["horizon"]),
+               "--output_folder", folder, "--n_rollouts", str(plan["n_rollouts"]), "--horizon", str(task.get("horizon", plan["horizon"])),
                "--seed", str(args.seed + task["seed"]), "--camera_names", "third_person", "--video_skip", str(plan.get("video_skip", 2)),
                "--no_collage", "--no_live_render"] + (["--dataset_images"] if keep_images else []) + ([] if plan.get("video", True) else ["--no_video"])
     for key in GUIDANCE_SETTINGS:

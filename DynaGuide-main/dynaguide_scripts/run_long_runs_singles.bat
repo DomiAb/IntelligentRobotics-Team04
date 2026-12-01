@@ -1,14 +1,14 @@
 @echo off
-rem Long runs, single goals: drawer_open and grip_blue alone in random scenes, the same steps as inside the long-run chains, to compare
+rem Long runs, single goals: drawer_open alone (grip_blue is left out, see Multigoal guidance results.md) in random scenes, the same steps as inside the long-run chains, to compare
 rem each goal alone with the goal inside the chains. See calvin_exp_configs_examples\tasks\long_runs for the tasks and
 rem calvin_exp_configs_examples\multigoal\plan_long_runs_singles.json for the plan.
 rem Run it in the Anaconda Prompt with the dynaguide env active. It works from any folder:
 rem     conda activate dynaguide
 rem     DynaGuide-main\dynaguide_scripts\run_long_runs_singles.bat
 rem
-rem [1/3] the two tasks, 5 poses rendered in 5 random scenes each, skipped when they are there
-rem [2/3] per task 2 x 100 guided rollouts (seeds 0 and 1) and 100 of the base policy, up to 800 steps, no video.
-rem       About 12 hours -> results\long_runs_singles
+rem [1/3] the task, 5 poses rendered in 5 random scenes each (blocks anywhere), skipped when they are there
+rem [2/3] 2 x 100 guided rollouts (seeds 0 and 1) and 100 of the base policy, up to 450 steps (one goal's budget), no video.
+rem       Roughly 3 hours -> results\long_runs_singles
 rem [3/3] the videos, rendered from the saved states with 8 workers, a frame every 4 steps, about 1 hour -> videos\ in each run folder
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
 
@@ -31,12 +31,12 @@ if not exist "datasets\robot_poses\articulated\poses\switch_off.hdf5" (
 
 echo.
 echo [1/3] The tasks
-for %%T in (drawer_open grip_blue) do (
-    if exist "%CONDITIONS%\long_%%T_5x5\experiment.json" (
+for %%T in (drawer_open) do (
+    if exist "%CONDITIONS%\long_%%T_5x5_anywhere\experiment.json" (
         echo     %%T is already there, skipped
     ) else (
-        if exist "%CONDITIONS%\long_%%T_5x5" rmdir /s /q "%CONDITIONS%\long_%%T_5x5"
-        python dynaguide_scripts\make_task.py --task calvin_exp_configs_examples\tasks\long_runs\%%T.json --output_folder %CONDITIONS%\long_%%T_5x5 || goto :failed
+        if exist "%CONDITIONS%\long_%%T_5x5_anywhere" rmdir /s /q "%CONDITIONS%\long_%%T_5x5_anywhere"
+        python dynaguide_scripts\make_task.py --task calvin_exp_configs_examples\tasks\long_runs\%%T.json --output_folder %CONDITIONS%\long_%%T_5x5_anywhere || goto :failed
     )
 )
 

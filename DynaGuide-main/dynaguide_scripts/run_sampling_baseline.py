@@ -440,7 +440,7 @@ def run_trained_agent(args):
     
     bad_dataset = None 
     bad_embeddings = None 
-    if exp_setup_config["use_neg"]:
+    if exp_setup_config.get("use_neg", False):
         bad_dataset_path = exp_setup_config["neg_examples"]
 
         bad_dataset = MultiviewDataset(bad_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \

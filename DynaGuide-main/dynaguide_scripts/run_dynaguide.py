@@ -425,7 +425,7 @@ def run_trained_agent(args):
                         condition_files(entry["switch"][key])
         else:
             validate_experiment_config(exp_setup_config) # catch a typo in the config before spending time on rollouts
-            for key in ["pos_examples"] + (["neg_examples"] if exp_setup_config["use_neg"] else []):
+            for key in ["pos_examples"] + (["neg_examples"] if exp_setup_config.get("use_neg", False) else []):
                 if exp_setup_config[key] is not None:
                     condition_files(exp_setup_config[key]) # a missing file stops here, not after loading the conditions
 
@@ -445,7 +445,7 @@ def run_trained_agent(args):
                                        padding = padding, pad_mode = pad_mode, proprio = proprio) # one file or several
     
     bad_dataset = None 
-    if not multigoal and exp_setup_config["use_neg"]:
+    if not multigoal and exp_setup_config.get("use_neg", False):
         bad_dataset_path = exp_setup_config["neg_examples"]
 
         bad_dataset = load_conditions(bad_dataset_path, action_chunk_length = ACTION_CHUNK_LENGTH, cameras = cameras, \

@@ -6,9 +6,10 @@ rem Run it in the Anaconda Prompt with the dynaguide env active. It works from a
 rem     conda activate dynaguide
 rem     DynaGuide-main\dynaguide_scripts\run_long_runs_1.bat
 rem
-rem [1/3] the two tasks, 5 poses rendered in 5 random scenes each, skipped when they are there
-rem [2/3] per task 5 x 100 guided rollouts (seeds 0 to 4) and 100 of the base policy, up to 800 steps, no video.
-rem       About 25 hours -> results\long_runs_1
+rem [1/3] the two tasks, 5 poses rendered in 5 random scenes each (blocks anywhere), skipped when they are there
+rem [2/3] per task 5 x 100 guided rollouts (seeds 0 to 4) and 100 of the base policy, up to 1350 steps (450 per goal, the first goal cut off
+rem       after 800), no video.
+rem       Roughly 35 to 40 hours -> results\long_runs_1
 rem [3/3] the videos, rendered from the saved states with 8 workers, a frame every 4 steps, about 2 hours -> videos\ in each run folder
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
 
@@ -32,11 +33,11 @@ if not exist "datasets\robot_poses\articulated\poses\switch_off.hdf5" (
 echo.
 echo [1/3] The tasks
 for %%T in (button_drawer_switch switch_button_drawer) do (
-    if exist "%CONDITIONS%\long_%%T_5x5\experiment.json" (
+    if exist "%CONDITIONS%\long_%%T_5x5_anywhere\experiment.json" (
         echo     %%T is already there, skipped
     ) else (
-        if exist "%CONDITIONS%\long_%%T_5x5" rmdir /s /q "%CONDITIONS%\long_%%T_5x5"
-        python dynaguide_scripts\make_task.py --task calvin_exp_configs_examples\tasks\long_runs\%%T.json --output_folder %CONDITIONS%\long_%%T_5x5 || goto :failed
+        if exist "%CONDITIONS%\long_%%T_5x5_anywhere" rmdir /s /q "%CONDITIONS%\long_%%T_5x5_anywhere"
+        python dynaguide_scripts\make_task.py --task calvin_exp_configs_examples\tasks\long_runs\%%T.json --output_folder %CONDITIONS%\long_%%T_5x5_anywhere || goto :failed
     )
 )
 

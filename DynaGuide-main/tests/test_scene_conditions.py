@@ -287,3 +287,20 @@ def test_before_examples_of_a_made_task(name):
                 may_differ = {index} | ({2} if index == 5 else set()) | ({4} if index == 3 else set()) # the button, the lightbulb
                 assert set(np.flatnonzero(~np.isclose(a, b, atol = 1e-6))) <= may_differ
                 assert (goal[f"data/{demo}/obs/third_person"][-1] != before[f"data/{demo}/obs/third_person"][-1]).any()
+
+
+def test_blocks_anywhere_like_calvin():
+    """"anywhere" puts each block on the table or in one of the cabinet compartments, like CALVIN's own sampler and the paper."""
+    import random
+    from core.calvin_utils import sample_block_poses
+    rng, areas = random.Random(0), list()
+    for _ in range(300):
+        poses = sample_block_poses({color : "anywhere" for color in BLOCK_INDEX}, drawer_state = 0.0, rng = rng)
+        state = np.concatenate([np.zeros(6), poses])
+        for color in BLOCK_INDEX:
+            areas.append(block_area(color, state).split("/")[0])
+    shares = {area : areas.count(area) / len(areas) for area in set(areas)}
+    assert set(shares) == {"table", "cabinet"}
+    assert 0.25 < shares["table"] < 0.42 # one of three surfaces, a bit more because blocks overlapping in a small region are drawn again
+    fixed = sample_block_poses({"blue" : "table_right", "red" : "anywhere"}, drawer_state = 0.0, rng = random.Random(1))
+    assert np.allclose(fixed[BLOCK_INDEX["blue"] - 6 : BLOCK_INDEX["blue"] - 3], PLACES["table_right"].low)
