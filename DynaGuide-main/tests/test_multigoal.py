@@ -94,6 +94,23 @@ def test_single_goal_tracker_unchanged():
     run(tracker, [(scene(drawer = d), robot()) for d in [0.0, 0.08, 0.16]])
     assert tracker.behaviors == ["drawer_open"]
 
+
+def test_target_mode_all():
+    """The chain baselines (make_chain_baselines.py): every target in any order, the episode only ends once all happened."""
+    from core.calvin_behaviors import is_success, summarize_behaviors
+    config = {"target_behaviors" : ["drawer_open", "switch_on"], "target_mode" : "all"}
+    frames = [(scene(), robot()), (scene(switch = 0.09), robot()), (scene(switch = 0.09, drawer = 0.2), robot())]
+    tracker = GoalTracker(config)
+    assert not tracker.update(*frames[0]) and not tracker.update(*frames[1]) # switch alone isn't enough
+    assert tracker.update(*frames[2])
+    assert is_success(tracker.behaviors, config["target_behaviors"], [], "all")
+    assert not is_success(["switch_on"], config["target_behaviors"], [], "all")
+    assert is_success(["switch_on"], config["target_behaviors"], []) # "any" stays the default
+    summary = summarize_behaviors([["switch_on"], ["drawer_open", "switch_on"]], config)
+    assert summary["Num_Success"] == 1 and summary["Target_Mode"] == "all"
+    with pytest.raises(ValueError):
+        GoalTracker({"target_behaviors" : ["drawer_open"], "target_mode" : "every"})
+
 # --- the sequential goal tracker ----------------------------------------------------------------------------------------------------------
 
 def test_sequence_in_order():

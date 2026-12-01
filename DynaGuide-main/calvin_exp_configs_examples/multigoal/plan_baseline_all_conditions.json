@@ -1,0 +1,74 @@
+{
+    "description": "Chain baseline, vanilla DynaGuide with the conditions of every step at once (the paper's way to give several goals), no goal switch. The three long-run chains above 15% (button_grip, 2.4%, is left out), 5 x 100 rollouts each with the same seeds as the long runs, so they start from the same scenes. Success when every behavior of the chain happened, in any order (target_mode all). Up to 800 steps, no video, no base policy (it is in long_runs_1 and long_runs_2). Run with dynaguide_scripts/run_baseline_all_conditions.bat",
+    "n_rollouts": 100,
+    "horizon": 800,
+    "scale": 1,
+    "ss": 4,
+    "alpha": 30,
+    "base_policy": false,
+    "keep_images": false,
+    "video": false,
+    "video_skip": 4,
+    "experiments": {
+        "button_drawer_switch_seed0": {
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_all_conditions.json",
+            "seed": 200
+        },
+        "button_drawer_switch_seed1": {
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_all_conditions.json",
+            "seed": 201
+        },
+        "button_drawer_switch_seed2": {
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_all_conditions.json",
+            "seed": 202
+        },
+        "button_drawer_switch_seed3": {
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_all_conditions.json",
+            "seed": 203
+        },
+        "button_drawer_switch_seed4": {
+            "config": "datasets/guidance_conditions/long_button_drawer_switch_5x5/baseline_all_conditions.json",
+            "seed": 204
+        },
+        "switch_button_drawer_seed0": {
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_all_conditions.json",
+            "seed": 300
+        },
+        "switch_button_drawer_seed1": {
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_all_conditions.json",
+            "seed": 301
+        },
+        "switch_button_drawer_seed2": {
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_all_conditions.json",
+            "seed": 302
+        },
+        "switch_button_drawer_seed3": {
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_all_conditions.json",
+            "seed": 303
+        },
+        "switch_button_drawer_seed4": {
+            "config": "datasets/guidance_conditions/long_switch_button_drawer_5x5/baseline_all_conditions.json",
+            "seed": 304
+        },
+        "door_drawer_seed0": {
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_all_conditions.json",
+            "seed": 400
+        },
+        "door_drawer_seed1": {
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_all_conditions.json",
+            "seed": 401
+        },
+        "door_drawer_seed2": {
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_all_conditions.json",
+            "seed": 402
+        },
+        "door_drawer_seed3": {
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_all_conditions.json",
+            "seed": 403
+        },
+        "door_drawer_seed4": {
+            "config": "datasets/guidance_conditions/long_door_drawer_5x5/baseline_all_conditions.json",
+            "seed": 404
+        }
+    }
+}

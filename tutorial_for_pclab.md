@@ -30,6 +30,8 @@ conda env create -f dg_windows_env.yml
 conda activate dynaguide
 ```
 
+for ssh key: git config core.sshCommand "ssh -i ~/.ssh/PaulGitKey -o IdentitiesOnly=yes"
+
 ### If pybullet fails to build
 
 `pybullet==3.2.7` has no Windows wheel on PyPI, so pip compiles it. The usual error is `Microsoft Visual C++ 14.0 or greater is required`. Install the build tools, then run `setup_dynaguide.bat` again:

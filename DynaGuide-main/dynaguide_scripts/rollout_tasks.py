@@ -90,7 +90,8 @@ def progress(console_path, task, plan):
     with open(console_path, "r", errors = "replace") as f:
         lines = f.read().splitlines()
     finished = [line for line in lines if re.search(r"Rollout \d+ behavior: ", line)] # tqdm can write its bar in front of it on the same line
-    reached = sum(any(target in line for target in task["targets"]) for line in finished)
+    needed = all if task.get("target_mode", "any") == "all" else any
+    reached = sum(needed(target in line for target in task["targets"]) for line in finished)
     last_finished = max([i for i, line in enumerate(lines) if line in finished] + [-1])
     steps = 14 * sum(line.startswith("Guidance norms") for line in lines[last_finished + 1:]) # printed every 14 steps
     if len(finished) == 0 and steps == 0:
@@ -220,7 +221,7 @@ def run_tasks(tasks, selected, plan, args, keep_images):
         else:
             failures_in_a_row = 0
             minutes.append(done["minutes"])
-            print(f"  {done['successes']} / {done['rollouts']} reached {' or '.join(task['targets'])} in {done['minutes']} min, "
+            print(f"  {done['successes']} / {done['rollouts']} reached {(' and ' if task.get('target_mode', 'any') == 'all' else ' or ').join(task['targets'])} in {done['minutes']} min, "
                   f"behaviors {done['behaviors']}", flush = True)
         write_summary(tasks, statuses, args.output_folder)
 

@@ -90,13 +90,13 @@ def make_tasks(plan):
             raise ValueError(f"Experiment {name}: '{BASE_POLICY}' is the name of the run without guidance, call the variant differently")
         seed = entry.get("seed", number)
         for variant, variant_config in variants.items():
-            tasks.append({"folder" : f"{name}/{variant}", "config" : variant_config, "seed" : seed,
+            tasks.append({"folder" : f"{name}/{variant}", "config" : variant_config, "seed" : seed, "target_mode" : config.get("target_mode", "any"),
                           "guidance" : guidance, "targets" : targets, "columns" : {"experiment" : name, "variant" : variant}})
         if entry.get("base_policy", plan.get("base_policy", False)): # the guidance code still needs conditions to load, with scale 0 they have no effect
             if multigoal: # the scale of a goal step would override --scale 0. The switch doesn't matter without guidance, the oracle is cheapest
                 config = {**config, "switch" : {**config.get("switch", {}), "mode" : "oracle"},
                           "goal_sequence" : [{**entry, "scale" : 0} for entry in config["goal_sequence"]]}
-            tasks.append({"folder" : f"{name}/{BASE_POLICY}", "config" : config, "seed" : seed,
+            tasks.append({"folder" : f"{name}/{BASE_POLICY}", "config" : config, "seed" : seed, "target_mode" : config.get("target_mode", "any"),
                           "guidance" : {"scale" : 0, "ss" : 1, "alpha" : guidance["alpha"]}, "targets" : targets,
                           "columns" : {"experiment" : name, "variant" : BASE_POLICY}})
     return tasks
