@@ -6,6 +6,7 @@ import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))) # DynaGuide-main, for core
 
 from core.calvin_behaviors import validate_experiment_config
+from core.goal_sequence import is_multigoal, validate_multigoal_config
 from rollout_tasks import GUIDANCE_SETTINGS, add_arguments, check_files, guidance_settings, list_tasks, prepare_output, run_tasks
 
 """
@@ -23,11 +24,20 @@ The plan:
     n_rollouts, horizon         per task
     scale, ss, alpha            guidance settings, each experiment can override them
     base_policy                 true adds a task per experiment with --scale 0 --ss 1, the base policy without guidance
+                                an experiment can override it with its own "base_policy", e.g. to run it once for two
+                                experiments that start from the same scenes
+    video                       false: no video, faster. dynaguide_scripts/render_rollout_videos.py renders it afterwards
     keep_images                 true keeps the images in the rollout files, so create_guidance_conditions.py can use them
+    video_skip                  every how many steps a frame goes into the video, 2 by default. Rendering them takes almost half of
+                                the time of a rollout, so a higher number makes long runs faster
     experiments                 name : {"config" : experiment config, "conditions" : {variant : conditions}, "scale" : ..., ...}
                                 Each variant replaces pos_examples of the config: a path, a list of paths, or patterns with *.
                                 Without "conditions", the config's own pos_examples is the only variant, called "guided"
                                 "seed" : n is optional, by default the experiment's position in the plan (0, 1, ...)
+                                "env_setup" : {...} replaces the config's reset, the conditions stay
+                                A multi-goal config (goal_sequence, see core/goal_sequence.py) has its conditions in its steps, so
+                                instead of "conditions" it takes "switch_variants" : {variant : switch settings}, each merged into
+                                the config's "switch", like {"latent" : {}, "oracle" : {"mode" : "oracle"}}
 
 All tasks of one experiment get the same seed, so the variants and the base policy start from the same scenes and robot poses.
 A plan split over several machines keeps its seeds by setting "seed" in each part.
@@ -41,7 +51,8 @@ The output folder:
 Running the tasks is shared with harvest_rollouts.py, see rollout_tasks.py.
 """
 
-EXPERIMENT_KEYS = ["config", "conditions", "seed"] + GUIDANCE_SETTINGS
+EXPERIMENT_KEYS = ["config", "conditions", "switch_variants", "seed", "base_policy", "env_setup"] + GUIDANCE_SETTINGS
+MULTIGOAL_TARGET = "SUCCESS" # what run_dynaguide.py prints on the Rollout line of a multi-goal episode that did every step
 BASE_POLICY = "base_policy"
 
 
@@ -57,21 +68,49 @@ def make_tasks(plan):
             raise ValueError(f"Experiment {name}: needs 'config', can have {EXPERIMENT_KEYS[1:]}. Unknown keys: {unknown}")
         with open(entry["config"], "r") as f:
             config = json.load(f)
-        validate_experiment_config(config)
+        if "env_setup" in entry: # another reset with the same conditions, e.g. a random scene with conditions made for a fixed one
+            config = {**config, "env_setup" : entry["env_setup"]}
         guidance = guidance_settings(plan, entry)
-        targets = config.get("target_behaviors", [])
-        variants = entry.get("conditions", {"guided" : config["pos_examples"]})
+        multigoal = is_multigoal(config)
+        if multigoal:
+            validate_multigoal_config(config)
+            if "conditions" in entry:
+                raise ValueError(f"Experiment {name}: a goal_sequence has its conditions in its steps, use switch_variants instead of conditions")
+            targets = [MULTIGOAL_TARGET]
+            variants = {variant : {**config, "switch" : {**config.get("switch", {}), **switch}}
+                        for variant, switch in entry.get("switch_variants", {"guided" : {}}).items()}
+        else:
+            validate_experiment_config(config)
+            if "switch_variants" in entry:
+                raise ValueError(f"Experiment {name}: switch_variants are only for configs with a goal_sequence")
+            targets = config.get("target_behaviors", [])
+            variants = {variant : {**config, "pos_examples" : conditions}
+                        for variant, conditions in entry.get("conditions", {"guided" : config["pos_examples"]}).items()}
         if BASE_POLICY in variants:
             raise ValueError(f"Experiment {name}: '{BASE_POLICY}' is the name of the run without guidance, call the variant differently")
         seed = entry.get("seed", number)
-        for variant, conditions in variants.items():
-            tasks.append({"folder" : f"{name}/{variant}", "config" : {**config, "pos_examples" : conditions}, "seed" : seed,
+        for variant, variant_config in variants.items():
+            tasks.append({"folder" : f"{name}/{variant}", "config" : variant_config, "seed" : seed,
                           "guidance" : guidance, "targets" : targets, "columns" : {"experiment" : name, "variant" : variant}})
-        if plan.get("base_policy", False): # the guidance code still needs conditions to load, with scale 0 they have no effect
+        if entry.get("base_policy", plan.get("base_policy", False)): # the guidance code still needs conditions to load, with scale 0 they have no effect
+            if multigoal: # the scale of a goal step would override --scale 0. The switch doesn't matter without guidance, the oracle is cheapest
+                config = {**config, "switch" : {**config.get("switch", {}), "mode" : "oracle"},
+                          "goal_sequence" : [{**entry, "scale" : 0} for entry in config["goal_sequence"]]}
             tasks.append({"folder" : f"{name}/{BASE_POLICY}", "config" : config, "seed" : seed,
                           "guidance" : {"scale" : 0, "ss" : 1, "alpha" : guidance["alpha"]}, "targets" : targets,
                           "columns" : {"experiment" : name, "variant" : BASE_POLICY}})
     return tasks
+
+
+def condition_specs(config):
+    """Every pos_examples / neg_examples / contrast_examples / before_examples / goal_examples of a config, also those of the goal steps of a goal_sequence."""
+    if not is_multigoal(config):
+        return [config["pos_examples"]]
+    specs = list()
+    for entry in config["goal_sequence"]:
+        specs += [entry[key] for key in ["pos_examples", "neg_examples"] if entry.get(key) is not None]
+        specs += [entry["switch"][key] for key in ["contrast_examples", "before_examples", "goal_examples"] if entry.get("switch", {}).get(key) is not None]
+    return specs
 
 
 def main(args):
@@ -83,9 +122,9 @@ def main(args):
         if len(unknown) > 0:
             sys.exit(f"Experiments {unknown} aren't in the plan, choose from {list(plan['experiments'])}")
     selected = [task for task in tasks if args.experiments is None or task["columns"]["experiment"] in args.experiments]
-    check_files([task["config"]["reset_poses"] for task in selected if task["config"]["reset_poses"] is not None]
+    check_files([task["config"]["reset_poses"] for task in selected if task["config"].get("reset_poses") is not None]
                 + ([] if args.dry_run else [args.agent, args.guidance]),
-                [task["config"]["pos_examples"] for task in selected])
+                [spec for task in selected for spec in condition_specs(task["config"])])
 
     if args.dry_run:
         list_tasks(selected, plan)

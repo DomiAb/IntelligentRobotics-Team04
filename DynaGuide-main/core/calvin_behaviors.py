@@ -10,7 +10,7 @@ from the states and compare this to the target_behaviors / avoid_behaviors of th
 asks this file whether the goal is decided, it doesn't look at the state itself.
 
 A joint behavior counts when the joint starts on one side (ARTICULATED, the authors' segmentation thresholds of
-data_processing_calvin/calvin_to_labeled_hdf5.py) and reaches the COMPLETED value close to its resting position on the other side.
+data_processing_calvin/calvin_to_labeled_hdf5.py) and reaches the DONE value, about 87% of the way, on the other side.
 The authors' end thresholds only show that the motion got going, e.g. a drawer that is half open. ARTICULATED stays as it is,
 because the guidance conditions are cut and named with it (core/guidance_conditions.py, recombine_conditions.py).
 
@@ -19,7 +19,7 @@ small change (check_state_difference) and is scored by what analyze_calvin_touch
 """
 
 BEHAVIORS = ["button_on", "button_off", "switch_on", "switch_off", "drawer_open", "drawer_close", "door_left", "door_right",
-             "red_displace", "blue_displace", "pink_displace", "no_behavior"]
+             "red_displace", "blue_displace", "pink_displace", "red_lift", "blue_lift", "pink_lift", "no_behavior"]
 
 # state index, low, high, name when going from below low to above high, name when going from above high to below low
 # the index is the one in the lowdim state, see generate_reset_state in calvin_utils.py
@@ -36,8 +36,33 @@ COMPLETED = {"door_left" : 0.26, "door_right" : 0.035,
              "drawer_open" : 0.15, "drawer_close" : 0.015,
              "switch_on" : 0.08, "switch_off" : 0.008}
 
+# where a behavior counts as done for the success of a rollout (GoalTracker, SequentialGoalTracker) and so for the oracle switch: about
+# 87% of the way between the resting positions (door 0 to 0.28, drawer 0 to 0.2, switch 0 to 0.088). Looser than COMPLETED, because
+# DynaGuide and the base policy often stop a little short of the end. COMPLETED stays for choosing the conditions and robot poses, which
+# should show the finished state. drawer_open (75%) and door_right (87.5%) were already this loose and stay as they are
+DONE = {"door_left" : 0.245, "door_right" : 0.035,
+        "drawer_open" : 0.15, "drawer_close" : 0.025,
+        "switch_on" : 0.077, "switch_off" : 0.011}
+
+# a joint behavior also counts when the joint had already moved up to this part of the way when it was last on its start side, e.g. a
+# switch pushed a little during the step before. The authors' ARTICULATED thresholds stay where they are looser (the drawer closing)
+START_SHARE = 0.25
+JOINT_RANGE = {0 : (0.0, 0.28), 1 : (0.0, 0.2), 3 : (0.0, 0.088)} # state index: resting ends of the door, drawer and switch
+
+
+def start_sides(idx, low, high):
+    """Below the first number the joint is on the start side of the rising behavior, above the second on that of the falling one."""
+    if idx not in JOINT_RANGE:
+        return low, high
+    lo, hi = JOINT_RANGE[idx]
+    return max(low, lo + START_SHARE * (hi - lo)), min(high, hi - START_SHARE * (hi - lo))
+
+
 BLOCKS = {"red_displace" : 6, "blue_displace" : 12, "pink_displace" : 18} # index of the block position
+LIFTS = {"red_lift" : 6, "blue_lift" : 12, "pink_lift" : 18}
+ON_AVOID = ["end", "record"] # what a config's on_avoid can be: end the rollout when something to avoid happens, or only record it
 BLOCK_MOVED = 0.01
+BLOCK_LIFTED = 0.03 # higher than where the block was by this much. A block is 0.04 high
 
 SANITY_BEHAVIORS = ["sanity_" + name for name in BEHAVIORS]
 SANITY_ANY = "sanity_any" # any interaction counts, for the control runs of the paper
@@ -67,6 +92,8 @@ def validate_experiment_config(config):
     GoalTracker can't detect from the start state, like drawer_open from a drawer that is already open or half open.
     """
     targets, avoid = get_behavior_goals(config)
+    if config.get("on_avoid", "end") not in ON_AVOID:
+        raise ValueError(f"on_avoid: choose from {ON_AVOID}, got {config['on_avoid']}")
     env_setup = config["env_setup"]
     validate_env_setup(env_setup)
     if is_sanity(config):
@@ -105,13 +132,43 @@ def label_first_interaction(states, proprio):
     return ["sanity_no_behavior"]
 
 
+def detect_behaviors(reference, state, _proprio, lowest = None, highest = None):
+    """
+    The behaviors that state shows compared to reference: a joint that went from one side (ARTICULATED) to DONE on the other,
+    a block that moved (displace) or rose (lift). Block behaviors are determined from scene state only.
+    The GoalTracker compares with the start of the episode,
+    the SequentialGoalTracker of core/goal_sequence.py with the start of the current goal step.
+    - lowest, highest: the lowest and highest joint values since the reference, if given. Then a joint counts if it was on the start side
+      at any moment, not only at the reference, so a switch that was on at the start, went off and on again shows switch_on
+    """
+    lowest = reference if lowest is None else lowest
+    highest = reference if highest is None else highest
+    detected = list()
+    for idx, low, high, rising, falling in ARTICULATED: # start within START_SHARE of the start end (or beyond the authors' threshold), end at DONE
+        start_low, start_high = start_sides(idx, low, high)
+        if lowest[idx] < start_low and state[idx] > DONE.get(rising, high):
+            detected.append(rising)
+        if highest[idx] > start_high and state[idx] < DONE.get(falling, low):
+            detected.append(falling)
+    for name, idx in BLOCKS.items():
+        moved = np.linalg.norm(state[idx:idx + 3] - reference[idx:idx + 3])
+        if moved > BLOCK_MOVED:
+            detected.append(name)
+    for name, idx in LIFTS.items():
+        if state[idx + 2] - reference[idx + 2] > BLOCK_LIFTED:
+            detected.append(name)
+    return detected
+
+
 class GoalTracker:
     """
     Follows one episode. Call update() every step with the state, it returns True once the outcome is decided:
-    a target was reached or something to avoid happened. Without goals in the config it never returns True.
+    a target was reached or something to avoid happened. With "on_avoid" : "record" in the config, something to avoid doesn't end it, but the
+    episode still counts as failed. Without goals in the config it never returns True.
     """
     def __init__(self, config):
         self.targets, self.avoid = get_behavior_goals(config)
+        self.end_on_avoid = config.get("on_avoid", "end") == "end"
         self.start_state = None
         self.achieved = list()
 
@@ -121,20 +178,10 @@ class GoalTracker:
         for name in self.detect(state, proprio):
             if name not in self.achieved:
                 self.achieved.append(name)
-        return any(name in self.targets or name in self.avoid for name in self.achieved)
+        return any(name in self.targets or (self.end_on_avoid and name in self.avoid) for name in self.achieved)
 
     def detect(self, state, proprio):
-        detected = list()
-        for idx, low, high, rising, falling in ARTICULATED: # start beyond the authors' threshold, end at COMPLETED
-            if self.start_state[idx] < low and state[idx] > COMPLETED.get(rising, high):
-                detected.append(rising)
-            if self.start_state[idx] > high and state[idx] < COMPLETED.get(falling, low):
-                detected.append(falling)
-        for name, idx in BLOCKS.items():
-            moved = np.linalg.norm(state[idx:idx + 3] - self.start_state[idx:idx + 3])
-            if moved > BLOCK_MOVED:
-                detected.append(name)
-        return detected
+        return detect_behaviors(self.start_state, state, proprio)
 
     @property
     def behaviors(self):
