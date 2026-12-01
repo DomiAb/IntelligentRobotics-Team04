@@ -118,6 +118,28 @@ Options, cheapest first:
 2. A pre-grasp step: first guide to "open gripper above/around blue" conditions, then switch to the grip conditions.
 3. Lower scale than 5 (the earlier grip sweeps used block-only scenes, 200 steps; not comparable).
 
+## Block displacement as a goal (evaluated, not run)
+
+The paper's block experiment (first commit: `blue_lift.json`, `analyze_calvin_touch.py`): conditions are 80 dataset frames of the cube
+being lifted, cubes on the table only, 400 steps, and a rollout counts if the **first** block the gripper moves (> 1 mm, gripper within
+10 cm) is the target color.
+
+- **Detection:** the env check of a displaced block (moved > 1 cm with the gripper within 10 cm) is reliable. The visual switch is not:
+  where the block ends up is arbitrary and the change is small, so a "displaced" condition can't be matched with a before twin. So
+  displacement only works as the last goal of a chain.
+- **Our grip runs, scored the paper's way (first block touched within 450 steps):**
+
+  | | Blue first | Red / pink first | Blue moved by the robot at all |
+  |---|---|---|---|
+  | grip_blue alone, guided (200) | 28 (14%) | 167 | 46 (23%) |
+  | grip_blue alone, base (100) | 20 (20%) | 69 | 34 (34%) |
+  | button → grip, grip step, guided (471) | 53 (11%) | 381 | 89 (19%) |
+
+  Guidance doesn't steer towards the blue block; it does slightly worse than the base policy, below one in three.
+- **So no displacement run with these conditions.** It would need conditions like the paper's (lift/touch frames of the target cube from
+  the dataset, not our grip poses with a fixed blue spot) and its own test first. Blocks also get moved by accident often (the base
+  policy moved blue in 34% of the rollouts), so success as "blue displaced" is easy to reach without guidance.
+
 ## Goal switch: false positives and negatives, before and with patches
 
 Re-scored with today's success rules (switch_on at 80%) from the saved runs. Older switches: `results/Nov/`, the same 4 fixed-scene
