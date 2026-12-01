@@ -107,6 +107,9 @@ def validate_experiment_config(config):
         raise ValueError("target_mode all needs normal behaviors, the sanity_ ones end at the first change")
     if config.get("on_avoid", "end") not in ON_AVOID:
         raise ValueError(f"on_avoid: choose from {ON_AVOID}, got {config['on_avoid']}")
+    within = config.get("first_target_within")
+    if within is not None and (not isinstance(within, int) or isinstance(within, bool) or within <= 0 or len(targets) == 0 or is_sanity(config)):
+        raise ValueError(f"first_target_within: a positive number of env steps, for a config with normal targets. Got {within}")
     env_setup = config["env_setup"]
     validate_env_setup(env_setup)
     if is_sanity(config):
@@ -177,21 +180,28 @@ class GoalTracker:
     Follows one episode. Call update() every step with the state, it returns True once the outcome is decided:
     a target was reached (every target with "target_mode" : "all") or something to avoid happened. With "on_avoid" : "record" in the config, something to avoid doesn't end it, but the
     episode still counts as failed. Without goals in the config it never returns True.
+    With "first_target_within" : n it also ends (failed) when no target happened within n env steps, like the max_steps of the first
+    step of a goal_sequence; make_chain_baselines.py copies it from there, so a chain and its baselines are cut off alike.
     """
     def __init__(self, config):
         self.targets, self.avoid = get_behavior_goals(config)
         self.end_on_avoid = config.get("on_avoid", "end") == "end"
         self.mode = target_mode(config)
+        self.first_target_within = config.get("first_target_within")
         self.start_state = None
         self.achieved = list()
+        self.t = -1 # env steps since the start, the start state is t = 0
 
     def update(self, state, proprio):
+        self.t += 1
         if self.start_state is None:
             self.start_state = state
         for name in self.detect(state, proprio):
             if name not in self.achieved:
                 self.achieved.append(name)
         if self.end_on_avoid and any(name in self.avoid for name in self.achieved):
+            return True
+        if self.first_target_within is not None and self.t > self.first_target_within and not any(name in self.achieved for name in self.targets):
             return True
         reached = [name in self.achieved for name in self.targets]
         return len(self.targets) > 0 and (all(reached) if self.mode == "all" else any(reached))

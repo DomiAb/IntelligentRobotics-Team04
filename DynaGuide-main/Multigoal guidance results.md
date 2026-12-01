@@ -315,6 +315,14 @@ aren't reused):
   guidance until the first switch), scored as done within 450 steps; drawer_open from its own run.
 - **Three chains, not four:** button → grip is left out (grasping is beyond the paper and the base policy).
 - Same seeds in the chains and the ablations, so they start from the same scenes.
+- **Cut-offs:** a chain ends when its first goal isn't done after 800 steps; an ablation ends after 800 steps without any goal of the
+  chain (`first_target_within`, copied from the chain by `make_chain_baselines.py`).
+- **door → drawer stays in the ablations** (evaluated 2026-12-01): every reported chain gets both ablations, and it is the hard chain,
+  where the late door switches cost most, so whether vanilla DynaGuide does better there is a real question. Cost: about 21 h per
+  ablation.
+- **Run times** (measured 167 s per 1000 guided env steps, 96 s without guidance): chains 1 roughly 40–50 h, chains 2 roughly 20 h,
+  single drawer roughly 5 h, each ablation roughly 75–85 h (most rollouts run the full horizon; at most 63 h for the two button/switch
+  chains and 21 h for door → drawer).
 
 # Backup, irrelevant
 ## Homing test

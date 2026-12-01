@@ -13,6 +13,8 @@ from core.goal_sequence import is_multigoal, validate_multigoal_config
 Makes the two vanilla-DynaGuide baselines of a chain task, to compare with our goal switching. Both are single-goal configs: no goal
 switch, the same guidance the whole rollout, and the rollout only counts when every behavior of the chain happened (in any order,
 "target_mode" : "all"). Same reset, robot poses and conditions as the chain, so with the same seed they start from the same scenes.
+If the chain cuts off its first goal (max_steps of the first step), a baseline rollout ends after as many steps without any behavior
+of the chain ("first_target_within"), so both are cut off alike.
 
     python dynaguide_scripts/make_chain_baselines.py --chain datasets/guidance_conditions/long_button_drawer_switch_5x5/experiment.json
 
@@ -47,6 +49,8 @@ def make_baselines(chain_path):
     common = {key : value for key, value in chain.items() if key not in DROP}
     common["target_behaviors"] = chain_behaviors(chain)
     common["target_mode"] = "all"
+    if steps[0].get("max_steps") is not None: # the chain's cut-off of its first goal: here, no behavior of the chain within that many steps
+        common["first_target_within"] = steps[0]["max_steps"]
     names = " -> ".join(step["name"] for step in steps)
     variants = {
         "baseline_all_conditions" : {

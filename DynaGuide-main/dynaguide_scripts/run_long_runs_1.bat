@@ -9,7 +9,7 @@ rem
 rem [1/3] the two tasks, 5 poses rendered in 5 random scenes each (blocks anywhere), skipped when they are there
 rem [2/3] per task 5 x 100 guided rollouts (seeds 0 to 4) and 100 of the base policy, up to 1350 steps (450 per goal, the first goal cut off
 rem       after 800), no video.
-rem       Roughly 35 to 40 hours -> results\final_chains_1
+rem       Roughly 40 to 50 hours -> results\final_chains_1
 rem [3/3] the videos, rendered from the saved states with 8 workers, a frame every 4 steps, about 2 hours -> videos\ in each run folder
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
 
