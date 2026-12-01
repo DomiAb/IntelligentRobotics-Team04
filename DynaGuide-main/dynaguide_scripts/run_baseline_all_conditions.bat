@@ -10,7 +10,7 @@ rem
 rem [1/4] the three chain tasks, 5 poses rendered in 5 random scenes each (blocks anywhere), skipped when they are there (same as the long runs)
 rem [2/4] the baseline configs next to each chain's experiment.json
 rem [3/4] per chain 5 x 100 rollouts with the seeds of the long runs, up to 450 steps per goal (1350 / 900), no video.
-rem       Roughly 60 hours (most rollouts likely run the full horizon) -> results\baseline_all_conditions
+rem       Roughly 60 hours (most rollouts likely run the full horizon) -> results\final_ablation_all_conditions
 rem [4/4] the videos, rendered from the saved states with 8 workers, a frame every 4 steps -> videos\ in each run folder
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
 
@@ -20,7 +20,7 @@ cd /d "%~dp0.."
 set AGENT=base_policy_300.pth
 set GUIDANCE=dynamics_model_5900.pth
 set CONDITIONS=datasets\guidance_conditions
-set OUTPUT=results\baseline_all_conditions
+set OUTPUT=results\final_ablation_all_conditions
 
 if /i not "%CONDA_DEFAULT_ENV%"=="dynaguide" echo Note: the active conda env is "%CONDA_DEFAULT_ENV%", not dynaguide.
 for %%F in (%AGENT% %GUIDANCE%) do if not exist "%%F" (

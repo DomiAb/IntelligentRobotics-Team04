@@ -7,8 +7,8 @@ rem     conda activate dynaguide
 rem     DynaGuide-main\dynaguide_scripts\run_long_runs_singles.bat
 rem
 rem [1/3] the task, 5 poses rendered in 5 random scenes each (blocks anywhere), skipped when they are there
-rem [2/3] 2 x 100 guided rollouts (seeds 0 and 1) and 100 of the base policy, up to 450 steps (one goal's budget), no video.
-rem       Roughly 3 hours -> results\long_runs_singles
+rem [2/3] 5 x 100 guided rollouts (seeds 0 to 4) and 100 of the base policy, up to 450 steps (one goal's budget), no video.
+rem       Roughly 5 hours -> results\final_singles
 rem [3/3] the videos, rendered from the saved states with 8 workers, a frame every 4 steps, about 1 hour -> videos\ in each run folder
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
 
@@ -43,14 +43,14 @@ for %%T in (drawer_open) do (
 echo.
 echo [2/3] Rollouts
 python dynaguide_scripts\run_experiments.py --plan calvin_exp_configs_examples\multigoal\plan_long_runs_singles.json ^
-    --output_folder results\long_runs_singles --agent %AGENT% --guidance %GUIDANCE% || goto :failed
+    --output_folder results\final_singles --agent %AGENT% --guidance %GUIDANCE% || goto :failed
 
 echo.
 echo [3/3] Videos
-python dynaguide_scripts\render_rollout_videos.py --results results\long_runs_singles --workers 8 || goto :failed
+python dynaguide_scripts\render_rollout_videos.py --results results\final_singles --workers 8 || goto :failed
 
 echo.
-echo Done. Copy results\long_runs_singles to the MacBook.
+echo Done. Copy results\final_singles to the MacBook.
 exit /b 0
 
 :failed

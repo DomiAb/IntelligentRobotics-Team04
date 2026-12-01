@@ -9,7 +9,7 @@ rem
 rem [1/3] the task, 5 poses rendered in 5 random scenes each (blocks anywhere), skipped when they are there
 rem [2/3] 5 x 100 guided rollouts (seeds 0 to 4) and 100 of the base policy, up to 900 steps (450 per goal, the door cut off
 rem       after 800), no video.
-rem       Roughly 15 hours -> results\long_runs_2
+rem       Roughly 15 hours -> results\final_chains_2
 rem [3/3] the videos, rendered from the saved states with 8 workers, a frame every 4 steps, about 1 hour -> videos\ in each run folder
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
 
@@ -44,14 +44,14 @@ for %%T in (door_drawer) do (
 echo.
 echo [2/3] Rollouts
 python dynaguide_scripts\run_experiments.py --plan calvin_exp_configs_examples\multigoal\plan_long_runs_2.json ^
-    --output_folder results\long_runs_2 --agent %AGENT% --guidance %GUIDANCE% || goto :failed
+    --output_folder results\final_chains_2 --agent %AGENT% --guidance %GUIDANCE% || goto :failed
 
 echo.
 echo [3/3] Videos
-python dynaguide_scripts\render_rollout_videos.py --results results\long_runs_2 --workers 8 || goto :failed
+python dynaguide_scripts\render_rollout_videos.py --results results\final_chains_2 --workers 8 || goto :failed
 
 echo.
-echo Done. Copy results\long_runs_2 to the MacBook.
+echo Done. Copy results\final_chains_2 to the MacBook.
 exit /b 0
 
 :failed

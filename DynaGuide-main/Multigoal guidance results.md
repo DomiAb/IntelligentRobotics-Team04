@@ -276,6 +276,24 @@ margin for all; the late and missed door switches stay a known cost in door chai
 ran in a local test. The baseline plans and .bat files now also use the final setup (`long_<task>_5x5_anywhere`, 450 steps per goal),
 so the old `long_<task>_5x5` folders on the workstation (blocks on the table only) aren't reused.
 
+## Final runs (5 × 5 conditions, blocks anywhere, 450 steps per goal)
+
+Five .bat files, each with its own new results folder (the old `results\long_runs_*` and `results\baseline_*` on the workstations
+aren't reused):
+
+| Run | .bat | What | Results |
+|---|---|---|---|
+| Chains 1 | `run_long_runs_1.bat` | button → drawer → switch, switch → button → drawer: 5 × 100 guided + 100 base each, 1350 steps | `results\final_chains_1` |
+| Chains 2 | `run_long_runs_2.bat` | door → drawer: 5 × 100 guided + 100 base, 900 steps | `results\final_chains_2` |
+| Single drawer | `run_long_runs_singles.bat` | drawer_open alone: 5 × 100 guided + 100 base, 450 steps | `results\final_singles` |
+| Ablation 1 | `run_baseline_end_state.bat` | the three chains, only the last step's conditions (full end state), no switch, 5 × 100 | `results\final_ablation_end_state` |
+| Ablation 2 | `run_baseline_all_conditions.bat` | the three chains, the conditions of every step at once, no switch, 5 × 100 | `results\final_ablation_all_conditions` |
+
+- **Single goals, 5 × 100 each:** button_off, switch_on and door_right are the first goals of the chains (same scenes, conditions and
+  guidance until the first switch), scored as done within 450 steps; drawer_open from its own run.
+- **Three chains, not four:** button → grip is left out (grasping is beyond the paper and the base policy).
+- Same seeds in the chains and the ablations, so they start from the same scenes.
+
 # Backup, irrelevant
 ## Homing test
 
