@@ -3,6 +3,7 @@ result/
 for_later.txt
 dataset/
 datasets/
+cache/
 *.pyc
 result/
 resultstest/
