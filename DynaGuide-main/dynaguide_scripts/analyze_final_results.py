@@ -70,7 +70,10 @@ GOAL_BUDGET = 450  # env steps per goal in the final runs, a single goal counts 
 # State: 0 door (0.28 left, 0 right), 1 drawer (0 closed, 0.2 open), 3 switch, 4 lightbulb (switch), 5 green light (button)
 HOLDS = {"door_right": lambda s: s[0] <= 0.14, "drawer_open": lambda s: s[1] >= 0.10,
          "switch_on": lambda s: s[4] > 0.5, "button_off": lambda s: s[5] < 0.5}
-CACHE_VERSION = 3
+CACHE_VERSION = 4
+# the paper's switch rule: the switch counts once its light turns on, at about half the slider's way (0.044 to 0.053 in our runs),
+# instead of our 80% (core/calvin_behaviors.py DONE["switch_on"] = 0.0704). Our visual goal switch moves on when the light turns on.
+PAPER_SWITCH_DONE = 0.044
 UNDO = {"door_right": "door_left", "drawer_open": "drawer_close", "switch_on": "switch_off", "button_off": "button_on"}
 
 # --------------------------------------------------------------------------------------------------------------------------------
@@ -112,7 +115,9 @@ STYLE = {
     "seed_marker_color": "#262626",
     "seed_min_episodes": 20,  # a seed with fewer episodes so far (run still going) gets no dot and no lowest/highest seed
     "titles": {
-        "headline": "Success rate of the chains: all goals reached",
+        "headline": "Chain success: every goal in its turn, all still done at the end",
+        "headline_paper": "Chain success with the paper's switch rule (light on = switch done)",
+        "headline_any": "All goals reached at some point, any order (lenient)",
         "goals": "{chain}: baselines reach single goals, but rarely all of them",
         "single_vs_chain": "Each goal alone vs. inside a chain (done within 450 steps)",
         "failures": "Where our chains fail",
@@ -185,8 +190,10 @@ def replay_file(hdf5_path, task, cache_dir):
         cached = json.load(open(cache_path))
         if cached.get("version") == CACHE_VERSION and cached["size"] == stat.st_size and cached["mtime"] == int(stat.st_mtime):
             return cached["episodes"]
+    import core.calvin_behaviors as behaviors_module
     from core.calvin_behaviors import GoalTracker, episode_states
     from core.goal_sequence import replay_sequence  # slow import (torch), only needed for new files
+    ours_rule = behaviors_module.DONE["switch_on"]
     goals = goals_of(task)
     config = chain_config(task) if task in CHAINS else None
     episodes = list()
@@ -207,6 +214,18 @@ def replay_file(hdf5_path, task, cache_dir):
                 strict = replay_sequence(states, proprio, config)
                 episode["in_order"] = {"success" : strict["success"], "steps_completed" : strict["steps_completed"],
                                        "done_at" : [step["completed_at"] for step in strict["steps"]]}
+            # the same with the paper's switch rule (a lower bound: an episode that ended under our rule can't go on in a replay)
+            behaviors_module.DONE["switch_on"] = PAPER_SWITCH_DONE
+            try:
+                tracker, episode["any_time_paper"] = GoalTracker({"target_behaviors" : goals, "target_mode" : "all"}), None
+                for state, robot in zip(states, proprio):
+                    if tracker.update(state, robot):
+                        episode["any_time_paper"] = tracker.t
+                        break
+                if config is not None:
+                    episode["in_order_paper"] = replay_sequence(states, proprio, config)["success"]
+            finally:
+                behaviors_module.DONE["switch_on"] = ours_rule
             episodes.append(episode)
     os.makedirs(cache_dir, exist_ok = True)
     json.dump({"version" : CACHE_VERSION, "size" : stat.st_size, "mtime" : int(stat.st_mtime), "episodes" : episodes},
@@ -248,6 +267,10 @@ def collect(cache_dir):
                                          "events" : [s["events"] for s in episode["steps"]],
                                          "switches" : [(s["from_step"], s["t"]) for s in switches],
                                          **replay_columns(replay, i)})
+                            if replay is None:
+                                rows[-1]["success_in_order_paper"] = None
+                            else:
+                                rows[-1]["success_in_order_paper"] = replay[i].get("in_order_paper", episode["success"])
                     else:  # vanilla DynaGuide, scored by the GoalTracker
                         for i, behaviors in enumerate(log["Episode_Behaviors"]):
                             extra = replay_columns(replay, i)
@@ -256,7 +279,8 @@ def collect(cache_dir):
                                          "success_in_order" : strict["success"] if strict else None,
                                          "steps_completed" : strict["steps_completed"] if strict else None,
                                          "failure" : None, "done_at" : strict["done_at"] if strict else None, "events" : None,
-                                         "switches" : None, **extra})
+                                         "switches" : None, **extra,
+                                         "success_in_order_paper" : replay[i].get("in_order_paper") if replay is not None else None})
                     run["episodes"] = len(log.get("Episode_Behaviors", []))
                 elif run["status"] == "running":
                     episodes = parse_console(os.path.join(run_dir, "console.txt"))
@@ -266,7 +290,8 @@ def collect(cache_dir):
                                      "steps_completed" : episode.get("steps_completed"), "failure" : episode.get("failure"),
                                      "done_at" : None, "events" : None,
                                      "switches" : [(None, t) for _, t in episode.get("switches", [])] if "switches" in episode else None,
-                                     "length" : None, "any_time" : None, "final" : None, "behaviors_from_start" : None})
+                                     "length" : None, "any_time" : None, "final" : None, "behaviors_from_start" : None,
+                                     "any_time_paper" : None, "success_in_order_paper" : None})
                     run["episodes"] = len(episodes)
                 runs.append(run)
     episodes = pd.DataFrame(rows)
@@ -279,14 +304,21 @@ def collect(cache_dir):
                          for state, goals in zip(episodes.final, episodes.goals)]
     episodes["end_holds"] = [None if final is None else bool(success and all(final.values()))
                              for final, success in zip(episodes.final, episodes.success_any)]
+    # the real goal of a chain: every goal done in its turn, and all of them still done at the end
+    episodes["success_full"] = [None if final is None or success is None or pd.isna(success) else bool(success and all(final.values()))
+                                for final, success in zip(episodes.final, episodes.success_in_order)]
+    episodes["success_any_paper"] = [None if not has else (not pd.isna(t))
+                                     for t, has in zip(episodes.any_time_paper, episodes.length.notna())]
+    episodes["success_full_paper"] = [None if final is None or success is None or pd.isna(success) else bool(success and all(final.values()))
+                                      for final, success in zip(episodes.final, episodes.success_in_order_paper)]
     return episodes, pd.DataFrame(runs)
 
 
 def replay_columns(replay, i):
     if replay is None:
-        return {"length" : None, "any_time" : None, "final" : None, "behaviors_from_start" : None}
+        return {"length" : None, "any_time" : None, "final" : None, "behaviors_from_start" : None, "any_time_paper" : None}
     return {"length" : replay[i]["length"], "any_time" : replay[i]["any_time"], "final" : replay[i]["final_state"],
-            "behaviors_from_start" : replay[i]["behaviors_from_start"]}
+            "behaviors_from_start" : replay[i]["behaviors_from_start"], "any_time_paper" : replay[i]["any_time_paper"]}
 
 # --------------------------------------------------------------------------------------------------------------------------------
 # Statistics
@@ -326,31 +358,41 @@ def label(kind, key):
     return STYLE[kind][key]["label"] if isinstance(STYLE[kind][key], dict) else STYLE[kind][key]
 
 
+# the success rules of the headline, column name -> episode column; the first one is the main chart
+METRICS = {"In order, all still done at the end" : "success_full",
+           "In order, all still done at the end (paper switch rule)" : "success_full_paper",
+           "Any order" : "success_any",
+           "Any order (paper switch rule)" : "success_any_paper",
+           "In order" : "success_in_order",
+           "In order (paper switch rule)" : "success_in_order_paper",
+           "Any order, all still done at the end" : "end_holds"}
+
+
 def headline_table(episodes):
     rows = list()
     for task in CHAINS:
         ours = episodes[(episodes.task == task) & (episodes.method == "guided")]
-        k_ours, n_ours, _ = rate(ours.success_any)
         for method in METHODS:
             data = episodes[(episodes.task == task) & (episodes.method == method)]
-            k, n, p = rate(data.success_any)
-            k_io, n_io, p_io = rate(data.success_in_order)
-            k_end, n_end, p_end = rate(data.end_holds)
-            lo, hi = wilson(k, n)
-            per_seed = data.groupby("seed_idx").success_any.agg(["mean", "size"])
-            per_seed = per_seed[per_seed["size"] >= STYLE["seed_min_episodes"]]["mean"]
-            p_value = None
-            if method != "guided" and n > 0 and n_ours > 0:
-                p_value = fisher_exact([[k_ours, n_ours - k_ours], [k, n - k]])[1]
-            rows.append({"Chain" : STYLE["chains"][task], "Method" : label("methods", method), "chain" : task, "method" : method,
-                         "Episodes" : n, "Seeds with data" : data.seed_idx.nunique(),
-                         "Successes (any order)" : k, "Success rate (any order)" : p, "95% CI low" : lo, "95% CI high" : hi,
-                         "CI minus" : None if p is None else p - lo, "CI plus" : None if p is None else hi - p,
-                         "Episodes scored in order" : n_io, "Success rate (in order)" : p_io,
-                         "Episodes with end state" : n_end, "Success and end state holds" : p_end,
-                         "Lowest seed" : per_seed.min() if len(per_seed) else None,
-                         "Highest seed" : per_seed.max() if len(per_seed) else None,
-                         "Fisher p vs ours (any order)" : p_value})
+            row = {"Chain" : STYLE["chains"][task], "Method" : label("methods", method), "chain" : task, "method" : method,
+                   "Seeds with data" : data.seed_idx.nunique()}
+            for name, column in METRICS.items():
+                k, n, p = rate(data[column])
+                lo, hi = wilson(k, n)
+                row[name] = p
+                row[f"{name}: episodes"] = n
+                row[f"{name}: CI minus"] = None if p is None else p - lo
+                row[f"{name}: CI plus"] = None if p is None else hi - p
+                k_ours, n_ours, _ = rate(ours[column])
+                row[f"{name}: Fisher p vs ours"] = (fisher_exact([[k_ours, n_ours - k_ours], [k, n - k]])[1]
+                                                    if method != "guided" and n > 0 and n_ours > 0 else None)
+            main = list(METRICS.values())[0]
+            per_seed = data.dropna(subset = [main]).groupby("seed_idx")[main].agg(lambda v: np.mean([bool(x) for x in v]))
+            sizes = data.dropna(subset = [main]).groupby("seed_idx").size()
+            per_seed = per_seed[sizes >= STYLE["seed_min_episodes"]]
+            row["Lowest seed (main rule)"] = per_seed.min() if len(per_seed) else None
+            row["Highest seed (main rule)"] = per_seed.max() if len(per_seed) else None
+            rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -721,38 +763,45 @@ def write_workbook(path, episodes, runs, charts = True):
     # ---- 1 Headline ----
     head = headline_table(episodes)
     ws = book.sheet("1 Headline", STYLE["titles"]["headline"],
-                    "Share of episodes in which every goal of the chain happened (any order). Ours vs each baseline: Fisher exact test.")
-    wide = head.pivot(index = "chain", columns = "method", values = "Success rate (any order)").reindex(index = list(CHAINS),
-                                                                                                         columns = METHODS)
-    minus = head.pivot(index = "chain", columns = "method", values = "CI minus").reindex(index = list(CHAINS), columns = METHODS)
-    plus = head.pivot(index = "chain", columns = "method", values = "CI plus").reindex(index = list(CHAINS), columns = METHODS)
-    def block(df, title):
-        out = df.copy()
-        out.columns = [label("methods", m) for m in out.columns]
-        out.insert(0, title, [STYLE["chains"][t] for t in out.index])
-        return out.reset_index(drop = True)
-    r_rate = book.table(ws, block(wide, "Chain"), 3)
-    r_minus = book.table(ws, block(minus, "CI minus"), 9)
-    r_plus = book.table(ws, block(plus, "CI plus"), 15)
-    book.table(ws, head.drop(columns = ["chain", "method"]), 32,
-               formats = {"Episodes" : "num", "Seeds with data" : "num", "Successes (any order)" : "num",
-                          "Episodes scored in order" : "num", "Episodes with end state" : "num", "Fisher p vs ours (any order)" : "p"})
-    chart = book.base_chart("column", title = STYLE["titles"]["headline"], y_title = "Episodes with every goal reached")
-    first, last, cat_col = r_rate["Chain"]
-    for method in METHODS:
-        name = label("methods", method)
-        series = {"name" : name, "categories" : ref("1 Headline", first, last, cat_col),
-                  "values" : ref("1 Headline", *r_rate[name]), "fill" : {"color" : STYLE["methods"][method]["color"]},
-                  "border" : {"color" : "#ffffff", "width" : 1}, "gap" : STYLE["gap"], "overlap" : -5}
-        labels = book.value_labels()
-        if labels:
-            series["data_labels"] = labels
-        if STYLE["error_bars"]:
-            series["y_error_bars"] = {"type" : "custom", "plus_values" : ref("1 Headline", *r_plus[name]),
-                                      "minus_values" : ref("1 Headline", *r_minus[name]), "end_style" : 1,
-                                      "line" : {"color" : "#595959", "width" : 1}}
-        chart.add_series(series)
-    book.insert(ws, chart, 3, 8)
+                    "Share of episodes that count under each rule. Main rule: every goal done in its turn and all still done at the end "
+                    "of the episode. Paper switch rule: the switch counts when its light turns on (half way) instead of at 80%, which is "
+                    "when our visual goal switch moves on; replayed from the same rollouts, a lower bound.")
+    def block(metric, suffix = ""):
+        wide = head.pivot(index = "chain", columns = "method", values = metric + suffix).reindex(index = list(CHAINS), columns = METHODS)
+        wide.columns = [label("methods", m) for m in wide.columns]
+        wide.insert(0, "Chain", [STYLE["chains"][t] for t in wide.index])
+        return wide.reset_index(drop = True)
+    charts = [("In order, all still done at the end", STYLE["titles"]["headline"]),
+              ("In order, all still done at the end (paper switch rule)", STYLE["titles"]["headline_paper"]),
+              ("Any order", STYLE["titles"]["headline_any"])]
+    row = 3
+    for number, (metric, title) in enumerate(charts):
+        ws.write(row, 0, metric, book.fmt["title"])
+        r_rate = book.table(ws, block(metric), row + 1)
+        r_minus = book.table(ws, block(metric, ": CI minus").rename(columns = {"Chain" : "CI minus"}), row + 6)
+        r_plus = book.table(ws, block(metric, ": CI plus").rename(columns = {"Chain" : "CI plus"}), row + 11)
+        chart = book.base_chart("column", title = title, y_title = "Episodes that count")
+        first, last, cat_col = r_rate["Chain"]
+        for method in METHODS:
+            name = label("methods", method)
+            series = {"name" : name, "categories" : ref("1 Headline", first, last, cat_col),
+                      "values" : ref("1 Headline", *r_rate[name]), "fill" : {"color" : STYLE["methods"][method]["color"]},
+                      "border" : {"color" : "#ffffff", "width" : 1}, "gap" : STYLE["gap"], "overlap" : -5}
+            if book.value_labels():
+                series["data_labels"] = book.value_labels()
+            if STYLE["error_bars"]:
+                series["y_error_bars"] = {"type" : "custom", "plus_values" : ref("1 Headline", *r_plus[name]),
+                                          "minus_values" : ref("1 Headline", *r_minus[name]), "end_style" : 1,
+                                          "line" : {"color" : "#595959", "width" : 1}}
+            chart.add_series(series)
+        book.insert(ws, chart, 3 + number * 27, 8)
+        row += 17
+    summary = head[["Chain", "Method"] + list(METRICS)]
+    book.table(ws, summary, 85)
+    detail = head.drop(columns = ["chain", "method"])
+    book.table(ws, detail, 85 + len(summary) + 4,
+               formats = {**{c : "num" for c in detail.columns if c.endswith(": episodes") or c == "Seeds with data"},
+                          **{c : "p" for c in detail.columns if c.endswith("Fisher p vs ours")}})
 
     # ---- 2 Goals ----
     goals = goals_table(episodes)
@@ -961,9 +1010,8 @@ def print_summary(tables, runs):
     pd.set_option("display.max_columns", 30)
     head = tables["headline"]
     print("\nRuns:", Counter(runs.status))
-    print("\nHeadline (any order / in order / end state holds):")
-    print(head[["Chain", "Method", "Episodes", "Success rate (any order)", "95% CI low", "95% CI high", "Success rate (in order)",
-                "Success and end state holds", "Lowest seed", "Highest seed", "Fisher p vs ours (any order)"]].round(3).to_string(index = False))
+    print("\nHeadline, every success rule:")
+    print(head[["Chain", "Method"] + list(METRICS) + ["In order, all still done at the end: episodes"]].round(3).to_string(index = False))
     print("\nFailures of our chains:")
     print(tables["failures"].drop(columns = ["chain"]).round(3).to_string(index = False))
     print("\nGoal switch:")

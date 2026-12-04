@@ -19,30 +19,47 @@ Same start scenes (same seeds) and the same budget, 450 env steps per goal, for 
 | DynaGuide: all goals at once | DynaGuide as published, guided by the images of every goal at once (the paper's way to give several goals) |
 | Sequential DynaGuide (ours) | one goal's images at a time, the visual goal switch moves on when the goal is seen done |
 
-**Headline rule: any order**, every goal of the chain happened at some point. This is the ablations' own rule and the lenient one,
-so it can only favour the baselines. The chain rule (**in order**) and **end state holds** (every goal still holds at the end of the
-episode) are reported next to it.
+**Headline rule (the real goal): every goal done in its turn, and all of them still done at the end of the episode.** Two
+lenient rules are reported next to it: "in order" (an earlier goal may be undone later) and "any order" (every goal happened at
+some point, the ablations' own rule).
+
+**Our switch rule vs the paper's.** We count the switch as done at 80% of its way. Our visual goal switch moves on when the light
+turns on, at about half the way, so it sometimes moves on before our rule counts the switch (12% of the switch steps). The paper
+counts the switch when its light changes. "Paper switch rule" replays the same rollouts with the switch done when its light is on;
+a lower bound, because an episode that ended under our rule can't continue in a replay. Only the switch rule changes.
 
 ## 1. Headline: sequential guidance makes chains work (safe to claim)
 
+**Main rule: in order, all goals still done at the end.** Our switch rule → paper switch rule:
+
 | Chain | Base policy | End-state goal | All goals at once | **Ours** |
 |---|---|---|---|---|
-| Button → Drawer → Switch | 22% (2%) | 2.4% (0.4%) | 42.4% (26.4%) | **88.6% (85.4%)** |
-| Switch → Button → Drawer | 24% (10%) | 8.2% (0%) | 8.0% (5.3%) | **79.0% (76.0%)** |
-| Door → Drawer | 0% (0%) | open | open | **24.5% (24.5%)** |
+| Button → Drawer → Switch | 2% → 2% | 0.4% → 0.4% | 18% → 19% | **74% → 77%** |
+| Switch → Button → Drawer | 7% → 8% | 0% → 0% | 5% → 5% | **71% → 77%** |
+| Door → Drawer (1 seed) | 0% | open | open | **21%** (no switch) |
 
-Any order (in order). n = 100 base, 500 per other method (S→B→D ablations 415 / 399 so far, door → drawer ours 102).
+**Lenient rules, ours vs the best baseline (all goals at once), our switch rule → paper switch rule:**
 
-- **Ours vs every baseline: p < 1e-24** on both three-goal chains (Fisher exact), p = 1e-8 vs the base policy on door → drawer.
-- **Holds per seed:** ours 80–91% and 70–86% per seed, the best baseline seed 51%. Seed differences are within chance for every
-  method (chi² p ≥ 0.05).
-- **Same budget, faster:** ours reaches the final rate of "all goals at once" (42%, after 1350 steps) at step ~380 on B→D→S.
-- **In order the gap widens:** the baselines mostly fail the order (all at once on B→D→S: 42% → 26%).
-- **Vanilla DynaGuide is worse than no guidance** on S→B→D (8% vs 24%, p = 3e-5 for both variants) and with the end-state goal on
-  B→D→S (2.4% vs 22%, p = 1e-10).
+| Chain | In order (goals may be undone later) | Any order |
+|---|---|---|
+| Button → Drawer → Switch | ours 85% → 92%, all at once 26% → 30% | ours 89% → 95%, all at once 42% → 48% |
+| Switch → Button → Drawer | ours 76% → 83%, all at once 5% → 6% | ours 79% → 86%, all at once 8% → 10% |
+
+Base policy any order: 22% / 24%. All numbers per method and rule: sheet "1 Headline". n = 100 base, 500 per other method
+(S→B→D ablations 415 / 399 so far, fewer under the main rule: running runs have no end state yet), door → drawer ours 100.
+
+- **Under the strict, real goal ours still completes 71–74% of the chains (77% with the paper's switch rule); the best baseline
+  18% and 5%.** p < 1e-33 vs every baseline on both three-goal chains (Fisher exact), p = 3e-7 vs the base policy on door → drawer.
+- **About 15 points of our lenient 89% are undone goals** (the drawer closed again during the switch step, see section 6). The
+  any-order 79–89% overstates the real goal; use the main rule on the slides.
+- **The switch rule is our design, not a robot failure:** with the paper's rule ours gains 3–7 points, the baselines 0–1.
+- **Holds per seed:** ours 69–79% and 66–76% per seed under the main rule, the best baseline seed 25%.
+- **Same budget, faster:** ours reaches the final any-order rate of "all goals at once" (42%, after 1350 steps) at step ~380 on B→D→S.
+- **Vanilla DynaGuide is worse than no guidance** on S→B→D (any order 8% vs 24%, p = 3e-5 for both variants) and with the end-state
+  goal on B→D→S (2.4% vs 22%, p = 1e-10).
 
 Slide message: *DynaGuide steers towards one goal. Given several goals, both natural ways to give them fail; given one at a time
-with a switch, the chain succeeds in 79–89% of the episodes.*
+with a switch, 71–74% of the chains end with every goal done in order (77% with the paper's switch rule).*
 
 ## 2. Why vanilla DynaGuide fails with several goals (the most interesting finding)
 
@@ -106,10 +123,9 @@ Done within 450 steps of the start of the step, of the episodes that got to the 
   before our success rule counts the switch (80% of the way). After that, the env still waits for the switch while the guidance
   has moved on to the button, and the chain fails. Goal switch errors end 13.4% of the S→B→D episodes, mostly this one (54 of the
   68 too-early switches; the other 14 are on the button).
-- **With the paper's switch rule (the light changes), most of it disappears:** replaying the same rollouts with the switch done
-  when its light is on gives **≥ 83.4%** in order on S→B→D (instead of 76.0%) and **≥ 91.8%** on B→D→S (instead of 85.4%). These are
-  lower bounds, because episodes that ended under the strict rule can't be continued in a replay. The robot did turn the light on;
-  the loss comes mostly from our stricter rule.
+- **With the paper's switch rule (the light changes), most of it disappears:** in order ≥ 83% on S→B→D (instead of 76%) and
+  ≥ 92% on B→D→S (instead of 85%); under the main rule 77% and 77% (instead of 71% and 74%). The robot did turn the light on; the
+  loss comes from our stricter rule. All numbers in section 1.
 
 ## 5. What limits the chains
 
@@ -163,8 +179,8 @@ Outcome of our episodes (sheet "4 Failures", share of all episodes):
 3. No new experiments needed for the claims above. The switch-rule re-score (section 4) needs no new runs either.
 
 **Wording to avoid:** "solves long-horizon tasks", "beats the paper", "robust to start poses". **Safe:** "on three chains of
-articulated goals in CALVIN, sequential guidance with a visual goal switch completes 79–89% of the chains, where DynaGuide with
-all goals at once completes 8–42% and the base policy 22–24%".
+articulated goals in CALVIN, sequential guidance with a visual goal switch ends 71–74% of the chains with every goal done in
+order (77% with the paper's switch rule), where DynaGuide with all goals at once reaches 5–18% and the base policy 2–7%".
 
 ## Redrawing the charts
 

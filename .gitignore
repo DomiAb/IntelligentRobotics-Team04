@@ -5,6 +5,7 @@ dataset/
 datasets/
 cache/
 *.pyc
+*.pptx/
 result/
 resultstest/
 resultstests/
