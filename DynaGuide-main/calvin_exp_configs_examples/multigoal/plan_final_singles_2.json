@@ -1,0 +1,89 @@
+{
+    "description": "Single goals of the final runs, part 2: drawer_close, button_on and door_left alone, in the setup of final_singles (random scenes, conditions 5 poses in 5 random scenes, blocks anywhere, right-side start poses, up to 450 steps), 5 x 100 guided rollouts per goal (seeds 0 to 4) and 100 of the base policy (seed 0), no video. Together with final_singles (drawer_open) and the first steps of the chains (button_off, switch_on, door_right) every paper task but switch_off has a single-goal number. Run with dynaguide_scripts/run_final_singles_2.bat",
+    "n_rollouts": 100,
+    "horizon": 450,
+    "scale": 1,
+    "ss": 4,
+    "alpha": 30,
+    "base_policy": false,
+    "keep_images": false,
+    "video": false,
+    "video_skip": 4,
+    "experiments": {
+        "drawer_close_seed0": {
+            "config": "datasets/guidance_conditions/long_drawer_close_5x5_anywhere/experiment.json",
+            "seed": 610,
+            "base_policy": true
+        },
+        "drawer_close_seed1": {
+            "config": "datasets/guidance_conditions/long_drawer_close_5x5_anywhere/experiment.json",
+            "seed": 611,
+            "base_policy": false
+        },
+        "drawer_close_seed2": {
+            "config": "datasets/guidance_conditions/long_drawer_close_5x5_anywhere/experiment.json",
+            "seed": 612,
+            "base_policy": false
+        },
+        "drawer_close_seed3": {
+            "config": "datasets/guidance_conditions/long_drawer_close_5x5_anywhere/experiment.json",
+            "seed": 613,
+            "base_policy": false
+        },
+        "drawer_close_seed4": {
+            "config": "datasets/guidance_conditions/long_drawer_close_5x5_anywhere/experiment.json",
+            "seed": 614,
+            "base_policy": false
+        },
+        "button_on_seed0": {
+            "config": "datasets/guidance_conditions/long_button_on_5x5_anywhere/experiment.json",
+            "seed": 620,
+            "base_policy": true
+        },
+        "button_on_seed1": {
+            "config": "datasets/guidance_conditions/long_button_on_5x5_anywhere/experiment.json",
+            "seed": 621,
+            "base_policy": false
+        },
+        "button_on_seed2": {
+            "config": "datasets/guidance_conditions/long_button_on_5x5_anywhere/experiment.json",
+            "seed": 622,
+            "base_policy": false
+        },
+        "button_on_seed3": {
+            "config": "datasets/guidance_conditions/long_button_on_5x5_anywhere/experiment.json",
+            "seed": 623,
+            "base_policy": false
+        },
+        "button_on_seed4": {
+            "config": "datasets/guidance_conditions/long_button_on_5x5_anywhere/experiment.json",
+            "seed": 624,
+            "base_policy": false
+        },
+        "door_left_seed0": {
+            "config": "datasets/guidance_conditions/long_door_left_5x5_anywhere/experiment.json",
+            "seed": 630,
+            "base_policy": true
+        },
+        "door_left_seed1": {
+            "config": "datasets/guidance_conditions/long_door_left_5x5_anywhere/experiment.json",
+            "seed": 631,
+            "base_policy": false
+        },
+        "door_left_seed2": {
+            "config": "datasets/guidance_conditions/long_door_left_5x5_anywhere/experiment.json",
+            "seed": 632,
+            "base_policy": false
+        },
+        "door_left_seed3": {
+            "config": "datasets/guidance_conditions/long_door_left_5x5_anywhere/experiment.json",
+            "seed": 633,
+            "base_policy": false
+        },
+        "door_left_seed4": {
+            "config": "datasets/guidance_conditions/long_door_left_5x5_anywhere/experiment.json",
+            "seed": 634,
+            "base_policy": false
+        }
+    }
+}
