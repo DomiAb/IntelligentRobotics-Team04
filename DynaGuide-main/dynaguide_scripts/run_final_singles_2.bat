@@ -11,7 +11,7 @@ rem     DynaGuide-main\dynaguide_scripts\run_final_singles_2.bat                
 rem     DynaGuide-main\dynaguide_scripts\run_final_singles_2.bat door_left             only these goals (to split over two machines:
 rem     DynaGuide-main\dynaguide_scripts\run_final_singles_2.bat drawer_close button_on    door_left ~12 h on one, the other two ~10 h)
 rem
-rem [1/2] the tasks, 5 poses rendered in 5 random scenes each (blocks anywhere), a few minutes each, skipped when they are there
+rem [1/2] all three tasks, 5 poses rendered in 5 random scenes each (blocks anywhere), under a minute each, skipped when there
 rem [2/2] the rollouts -> results\final_singles_2. Estimates from final_singles on this workstation: drawer_close ~5 h,
 rem       button_on ~5 h, door_left ~12 h (it fails often, so most rollouts run the full 450 steps)
 rem Ctrl+C stops, the same command continues where it stopped (the rollout task that was running starts again).
@@ -46,8 +46,8 @@ for %%T in (%GOALS%) do (
 )
 
 echo.
-echo [1/2] The tasks
-for %%T in (%GOALS%) do (
+echo [1/2] The tasks (all three, even when only some goals run: run_experiments reads every task of the plan)
+for %%T in (drawer_close button_on door_left) do (
     if exist "%CONDITIONS%\long_%%T_5x5_anywhere\experiment.json" (
         echo     %%T is already there, skipped
     ) else (
