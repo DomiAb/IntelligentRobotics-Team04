@@ -1,0 +1,28 @@
+{
+    "description": "Door → drawer with the paper's start poses: the same task as door_drawer.json (same conditions, scale, alpha, cut-off), only the robot starts from initial_calvin_robot_states_midpoint.json, the start poses of the authors' door_right.json, instead of the right-side poses of the final chains. Tests whether the start pose explains why the door is worse in the chain (20%) than in our paper-setup door runs (56–58%, paper's rule). See dynaguide_scripts/run_door_drawer_paper_start.bat. Make it with dynaguide_scripts/make_task.py",
+    "env_setup": {
+        "sliding_door": "left",
+        "drawer": "closed"
+    },
+    "reset_poses": "calvin_exp_configs_examples/reset_poses/initial_calvin_robot_states_midpoint.json",
+    "max": 25,
+    "random_scenes": {
+        "scenes": 5,
+        "seed": 0
+    },
+    "steps": [
+        {
+            "name": "door_right",
+            "poses": "articulated/door_right",
+            "scale": 2,
+            "alpha": 15,
+            "max_steps": 800
+        },
+        {
+            "name": "open_drawer",
+            "poses": "articulated/drawer_open",
+            "scale": 1,
+            "alpha": 40
+        }
+    ]
+}

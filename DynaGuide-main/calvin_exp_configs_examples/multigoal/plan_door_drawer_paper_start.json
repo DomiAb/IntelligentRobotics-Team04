@@ -1,0 +1,39 @@
+{
+    "description": "Door → drawer with the paper's start poses (initial_calvin_robot_states_midpoint.json), everything else as the final door chain (plan_long_runs_2.json): same seeds 400 to 404, so the same scenes, 5 x 100 guided and 100 of the base policy (seed 0), up to 900 steps (450 per goal), the door cut off after 800, no video. Run with dynaguide_scripts/run_door_drawer_paper_start.bat",
+    "n_rollouts": 100,
+    "horizon": 900,
+    "scale": 1,
+    "ss": 4,
+    "alpha": 30,
+    "base_policy": false,
+    "keep_images": false,
+    "video": false,
+    "video_skip": 4,
+    "experiments": {
+        "door_drawer_seed0": {
+            "config": "datasets/guidance_conditions/long_door_drawer_paper_start_5x5_anywhere/experiment.json",
+            "seed": 400,
+            "base_policy": true
+        },
+        "door_drawer_seed1": {
+            "config": "datasets/guidance_conditions/long_door_drawer_paper_start_5x5_anywhere/experiment.json",
+            "seed": 401,
+            "base_policy": false
+        },
+        "door_drawer_seed2": {
+            "config": "datasets/guidance_conditions/long_door_drawer_paper_start_5x5_anywhere/experiment.json",
+            "seed": 402,
+            "base_policy": false
+        },
+        "door_drawer_seed3": {
+            "config": "datasets/guidance_conditions/long_door_drawer_paper_start_5x5_anywhere/experiment.json",
+            "seed": 403,
+            "base_policy": false
+        },
+        "door_drawer_seed4": {
+            "config": "datasets/guidance_conditions/long_door_drawer_paper_start_5x5_anywhere/experiment.json",
+            "seed": 404,
+            "base_policy": false
+        }
+    }
+}
